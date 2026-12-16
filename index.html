@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cycloidal drive simulator (offline)</title>
+<meta name="claude:search" content="An interactive cycloidal drive (cycloid reducer) profile simulator. Enter ring pin, eccentricity, output pin and cam dimensions to animate the disc, plot single pin and average pressure angle, and get 1 to 10 design viability ratings for pressure angle, tooth depth, lobe undercut, pin spacing, output hole webs and eccentric fit. Exports the disc profile as DXF, SolidWorks XYZ curve points or SVG, plus equation driven curve formulas. Designs can be saved as named profiles and reviewed by Claude.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece9e4);--mute:light-dark(#5d5850,#a7a198);
+--panel:light-dark(#ffffff,#211f1c);--line:light-dark(#cfcac2,#3a3631);--brick:#c8371e;
+--pin:light-dark(#111111,#e9e6e1);--disc1:#1f4fe0;--disc2:#5fdcbc;--disc3:#f2c23a;--outp:#e3261b;--cam:#f59e0b;--brg:#178a3c;
+--good:light-dark(#1e7d3a,#5cc879);--warn:light-dark(#a86a00,#f0b542);--bad:light-dark(#c8371e,#ff6a4f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 6px;font-weight:700}
+h2{font-size:24px;line-height:1.15;margin:0 0 4px}
+p{margin:0 0 10px}
+.sub{color:var(--mute);max-width:70ch}
+header.band{padding-bottom:10px}
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px;position:relative}
+#cv{width:100%;aspect-ratio:1/1;display:block}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.ctl input[type=range]{flex:1 1 160px;accent-color:var(--brick);height:44px}
+.ctl label{display:flex;gap:6px;align-items:center;font-size:15px;min-height:44px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:5px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.main{background:var(--brick);border-color:var(--brick);color:#fff;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.read{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.read div{background:var(--panel);padding:10px 12px}
+.read b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.read span{font-size:14px;color:var(--mute)}
+.verdict{margin-top:14px;background:var(--ink);color:var(--bg);border-radius:6px;padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+.verdict .big{font-size:52px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.verdict .big small{font-size:20px;opacity:.7}
+.verdict p{margin:0;font-size:15px}
+.exp select{font:inherit;font-size:16px;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink)}
+.exp{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{font-size:14px;color:var(--mute)}
+.inputs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 18px;margin-top:12px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 92px 32px;gap:6px;align-items:center}
+.f label{font-size:15px;padding:7px 9px;border-radius:4px;background:var(--panel);border-left:6px solid var(--line);line-height:1.2}
+.f input,.f select,select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);font-variant-numeric:tabular-nums}
+.f input[readonly]{background:transparent;color:var(--mute)}
+.q{width:32px;height:32px;min-height:32px;padding:0;border-radius:50%;background:var(--ink);color:var(--bg);border:0;font-weight:700;font-size:15px}
+.k-pin{border-left-color:var(--pin)!important}.k-disc{border-left-color:var(--disc1)!important}.k-out{border-left-color:var(--outp)!important}.k-cam{border-left-color:var(--brg)!important}.k-sh{border-left-color:var(--cam)!important}.k-mot{border-left-color:var(--brick)!important}
+.mot{margin-top:14px;border:1px solid var(--line);border-radius:6px;padding:12px 14px;background:color-mix(in srgb,var(--panel) 55%,transparent)}.mot h3{margin:0 0 2px;font-size:18px}
+.adv{margin-top:14px}.adv summary{cursor:pointer;font-weight:700;padding:10px 0}.adv p{margin:0}
+.ai{margin-top:12px}
+.aiout{white-space:pre-wrap;font-size:15px;line-height:1.5;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin-top:8px;max-height:460px;overflow:auto}
+.aiout:empty{display:none}
+.prof{margin-top:10px}.prof input{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);flex:1 1 220px}
+.prof select{min-width:200px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row select{width:auto;min-width:220px}
+#tip{position:fixed;z-index:9;max-width:min(340px,90vw);background:var(--ink);color:var(--bg);padding:10px 12px;border-radius:6px;font-size:14px;line-height:1.45;display:none;box-shadow:0 6px 20px #0004}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:760px){.charts{grid-template-columns:minmax(0,1fr)}}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
+.chart h3{margin:0 0 2px;font-size:17px}
+.chart svg{width:100%;height:230px;display:block}
+.chart svg text{fill:var(--mute);font-size:12px;font-family:inherit}
+.dark{background:var(--ink);color:var(--bg)}
+.dark .sub{color:inherit;opacity:.75}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px}
+.ck{background:var(--bg);color:var(--ink);border-radius:6px;padding:14px 16px}
+.ck h3{margin:0;font-size:17px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ck h3 em{font-style:normal;font-size:30px;font-variant-numeric:tabular-nums;line-height:1}
+.ck h3 em small{font-size:14px;opacity:.6}
+.bar{height:8px;background:var(--line);border-radius:4px;margin:8px 0 10px;overflow:hidden}
+.bar i{display:block;height:100%}
+.ck .val{font-weight:700;margin:0 0 4px}
+.ck p{font-size:15px;margin:0 0 6px}
+.ck .why{color:var(--mute);font-size:14px;margin:0}
+.ok{color:var(--good)}.mid{color:var(--warn)}.no{color:var(--bad)}
+.ok-b{background:var(--good)}.mid-b{background:var(--warn)}.no-b{background:var(--bad)}
+pre{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;font-size:14px;margin:6px 0 12px;white-space:pre}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.two h3{margin:0;font-size:17px}
+footer{font-size:14px;color:var(--mute)}
+footer li{margin-bottom:4px}
+#toast{min-height:1.4em}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Cycloidal drive simulator</h1>
+<p class="sub">Profile, motion, pressure angle and design checks for a single stage cycloidal reducer. All lengths in mm. Starts on your V3 (Mark 1) disc.</p>
+</div></header>
+
+<section class="band" style="padding-top:0"><div class="wrap top">
+ <div class="stage">
+  <canvas id="cv" aria-label="Animated cycloidal drive"></canvas>
+  <div class="ctl">
+   <button id="play" class="main" type="button">Pause</button>
+   <input id="ang" type="range" min="0" max="360" step="0.5" value="0" aria-label="Input angle">
+   <span id="angv" class="note" style="width:5.5em">0.0°</span>
+  </div>
+  <div class="ctl">
+   <label><input id="showF" type="checkbox" checked> Lines of action</label>
+   <label><input id="showH" type="checkbox"> Housing outline</label>
+   <label><input id="showC" type="checkbox"> Classic cam view</label>
+  </div>
+ </div>
+ <div>
+  <div class="read">
+   <div><b id="rRatio">15</b><span>Reduction ratio (output reverses)</span></div>
+   <div><b id="rOut">0.667</b><span>Output speed, RPM</span></div>
+   <div><b id="rPA">30.0°</b><span>Average pressure angle (higher is better)</span></div>
+   <div><b id="rRange">0.67°</b><span>Range, ± about the average</span></div>
+   <div><b id="rPush">7 to 8</b><span>Pins pushing at once</span></div>
+   <div><b id="rOD">68.0</b><span>Disc tip diameter</span></div>
+  </div>
+  <div class="verdict">
+   <div class="big" id="vScore">8<small>/10</small></div>
+   <div><p><b id="vHead">Viable</b></p><p id="vText">Weakest check: …</p></div>
+  </div>
+  <div class="exp">
+   <select id="dSel" aria-label="Which disc to export"><option value="0">Disc 1</option><option value="1">Disc 2</option><option value="2">Disc 3</option></select>
+   <button id="bDxf" class="main" type="button">Download DXF</button>
+   <button id="bXyz" type="button">SolidWorks XYZ curve</button>
+   <button id="bSvg" type="button">SVG</button>
+   <button id="bCopy" type="button">Copy DXF</button>
+  </div>
+  <p class="note">Offline copy: Ask Claude is off here because it needs the Claude artifact. Use Copy for Claude and paste the design into a chat instead.</p>
+  <p class="note" id="toast">The DXF holds the disc profile, output holes and cam hole on separate layers. Disc 2 and 3 come with their output holes already clocked by 180°/lobes (or 120°/lobes) so the discs line up.</p>
+ </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+ <div class="row">
+  <h2 style="margin-right:auto">Inputs</h2>
+  <select id="preset" aria-label="Preset">
+   <option value="">Load a preset…</option>
+   <option value="v3">V3, Mark 1 (15:1)</option>
+   <option value="v5">V5, Crush Depth (10:1)</option>
+   <option value="big">Reference example, 90 mm ring</option>
+  </select>
+  <button id="undo" type="button">Undo</button>
+ </div>
+ <div class="row prof">
+  <input id="pName" type="text" maxlength="60" placeholder="Profile name, e.g. Cyc2 try 1" aria-label="Profile name">
+  <button id="pSave" type="button">Save profile</button>
+  <select id="pList" aria-label="Saved profiles"><option value="">Saved profiles (0)</option></select>
+  <button id="pDel" type="button">Delete</button>
+  <button id="pCopy" type="button">Copy for Claude</button>
+  <button id="pExp" type="button">Export JSON</button>
+  <button id="pImp" type="button">Import JSON</button>
+  <input id="pFile" type="file" accept=".json,application/json" hidden>
+ </div>
+ <p class="note" id="pNote">Profiles save in this browser with their inputs, score and key numbers. Export JSON to back them up or move them to another PC.</p>
+ <div class="inputs" id="inputs"></div>
+ <div class="mot" id="motBox" hidden>
+  <h3>Frameless motor (internal mode)</h3>
+  <p class="note">The reducer sits inside the motor: in the stator bore of an outrunner, or the rotor bore of an inrunner. The rotor drives the eccentric directly, so there is no coupler or input shaft. Output torque comes from Kt × rated current × ratio × efficiency.</p>
+  <div class="row"><select id="fmotor" aria-label="Frameless motor preset"><option value="">Frameless motor presets…</option></select><button id="bFit" type="button">Fit ring to motor</button></div>
+  <p class="note" id="fNote">Presets fill in the electrical values from the maker's pages. CubeMars outrunner pages don't list the stator bore, so type it in from the drawing.</p>
+  <div class="inputs" id="inputs3"></div>
+ </div>
+ <details id="adv" class="adv"><summary>Other settings: bearing, shaft, loads and printing</summary><p class="note">These only feed the checks. The disc profile and DXF depend on the main inputs alone.</p><div class="inputs" id="inputs2"></div>
+ <div class="row" id="motRow" style="margin-top:10px"><select id="motor" aria-label="Motor preset"><option value="">Motor torque presets…</option></select><span class="note">Sets Torque from = 1 and fills in the motor torque. Values are continuous-torque estimates from this project, not datasheet figures.</span></div></details>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap charts">
+ <div class="chart"><h3>Single pin <button class="q" type="button" data-h="single">?</button></h3><p class="note">Angle between pin 1's push and the disc's motion over one input turn. Below 90° the pin is pushing.</p><svg id="c1" role="img" aria-label="Single pin pressure angle chart"></svg></div>
+ <div class="chart"><h3>Average pressure angle <button class="q" type="button" data-h="avg">?</button></h3><p class="note">Mean of |90° − angle| over all pins. The flatter, the smoother the output.</p><svg id="c2" role="img" aria-label="Average pressure angle chart"></svg></div>
+</div></section>
+
+<section class="band dark"><div class="wrap">
+ <h2>Design checks</h2>
+ <p class="sub">Each check is rated 1 to 10. The overall score is the weakest check, because the drive fails at its weakest point. Ratings are rules of thumb for 3D printed drives, calibrated so V3 passes and V5's shallow teeth show up.</p>
+ <div class="checks" id="checks"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+ <h2>SolidWorks equation driven curve</h2>
+ <p class="sub">Paste into Sketch › Equation Driven Curve › Parametric, t from 0 to 2*pi. The variable version can link to global variables named R, r, e and N, so one change in the Equations manager regenerates the disc.</p>
+ <div class="two">
+  <div><h3>With global variables</h3><pre id="eqV"></pre><button id="cpV" type="button">Copy</button></div>
+  <div><h3>With current numbers</h3><pre id="eqN"></pre><button id="cpN" type="button">Copy</button></div>
+ </div>
+ <p class="note" style="margin-top:12px">R = ring pin circle radius, r = ring pin radius, e = eccentricity, N = ring pin count. Valid while e·N/R &lt; 1, which keeps the atn argument well behaved. If your version names it arctan, swap that in. For one curve through both halves, SolidWorks sometimes needs t split into 0 to pi and pi to 2*pi.</p>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <ul>
+  <li>Disc profile: x = R cos t − r cos(t+ψ) − e cos Nt, y = −R sin t + r sin(t+ψ) + e sin Nt, ψ = atan2(sin((1−N)t), R/(eN) − cos((1−N)t)). The animation places each disc at its eccentric and turns it by −θ/(N−1), so every pin touches with zero backlash.</li>
+  <li>Pressure angle follows your validated script (tools/pressure_angle.py): each pin pushes along the line to the pitch point (N·e from center, on the eccentric line). V3 gives 29.9° here and 30.04° in the old tool. Range is half the peak to peak, matching the old tool's convention.</li>
+  <li>Output holes are drawn at pin diameter + 2e. Classic cam view draws it like the old tool: the cam hole in green and an orange circle of cam hole − 2e on the input axis, so the crescent shows the eccentricity. Lines of action and the pitch point are drawn for the top disc only; other phases are clocked by 360°/phases on the eccentric.</li>
+  <li>Offline copy: DXF, XYZ and SVG save straight to your Downloads folder. Profiles live in this browser (localStorage), so export JSON for backups; clearing site data erases them.</li>
+ </ul>
+</div></footer>
+
+<div id="tip" role="tooltip"></div>
+
+<script>
+{
+//MATH-START
+const TAU = Math.PI * 2, D2R = Math.PI / 180;
+
+function profile(R, r, e, N, M) {
+  const pts = [];
+  for (let i = 0; i < M; i++) {
+    const t = TAU * i / M, k = (1 - N) * t;
+    const psi = Math.atan2(Math.sin(k), R / (e * N) - Math.cos(k));
+    pts.push([R * Math.cos(t) - r * Math.cos(t + psi) - e * Math.cos(N * t),
+             -R * Math.sin(t) + r * Math.sin(t + psi) + e * Math.sin(N * t)]);
+  }
+  return pts;
+}
+
+// pressure angle per pin, same convention as pressure_angle.py
+function pinAngles(th, R, N, r, e) {
+  const c = Math.cos(th), s = Math.sin(th);
+  const Cx = e * c, Cy = e * s, Ix = N * e * c, Iy = N * e * s, out = [];
+  for (let k = 0; k < N; k++) {
+    const Px = R * Math.cos(TAU * k / N), Py = R * Math.sin(TAU * k / N);
+    let nx = Ix - Px, ny = Iy - Py; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+    const rx = Px + r * nx - Cx, ry = Py + r * ny - Cy, rl = Math.hypot(rx, ry);
+    const d = (nx * -ry + ny * rx) / rl;
+    out.push(Math.acos(Math.max(-1, Math.min(1, d))) / D2R);
+  }
+  return out;
+}
+
+function paSweep(R, N, r, e, step) {
+  const xs = [], single = [], avg = []; let pmin = 1e9, pmax = 0;
+  for (let a = 0; a <= 360 + 1e-9; a += step) {
+    const A = pinAngles(a * D2R, R, N, r, e);
+    let s = 0, p = 0;
+    for (const v of A) { s += Math.abs(90 - v); if (v < 90) p++; }
+    xs.push(a); single.push(A[0]); avg.push(s / N);
+    if (a < 360) { pmin = Math.min(pmin, p); pmax = Math.max(pmax, p); }
+  }
+  const body = avg.slice(0, -1);
+  const mean = body.reduce((q, v) => q + v, 0) / body.length;
+  return { xs, single, avg, mean, range: (Math.max(...body) - Math.min(...body)) / 2, pmin, pmax };
+}
+
+// smallest radius of curvature on the convex part of the pin-centre path (theoretical curve)
+function minConvexRadius(R, e, N, M) {
+  let best = 1e9;
+  for (let i = 0; i < M; i++) {
+    const t = TAU * i / M;
+    const xp = -R * Math.sin(t) + e * N * Math.sin(N * t), yp = -R * Math.cos(t) + e * N * Math.cos(N * t);
+    const xpp = -R * Math.cos(t) + e * N * N * Math.cos(N * t), ypp = R * Math.sin(t) - e * N * N * Math.sin(N * t);
+    const k = (xp * ypp - yp * xpp) / Math.pow(xp * xp + yp * yp, 1.5);
+    // curve runs clockwise, so convex (curving toward the disc centre) is k < 0
+    if (k < 0) best = Math.min(best, -1 / k);
+  }
+  return best;
+}
+
+
+// load estimate at design torque: forces shared in proportion to lever arm (rigid disc, equal pin stiffness)
+function loads(p, g) {
+  const share = p.phase >= 3 ? 0.4 : p.phase === 2 ? 0.6 : 1;
+  const Td = (p.T > 0 ? p.T : 0) * 1000 * share; // N·mm on the worse disc
+  let worst = { Fp: 0, Fq: 0, Fb: 0 };
+  for (let a = 0; a < 360 / g.N; a += 360 / g.N / 12) {
+    const th = a * D2R, c = Math.cos(th), s = Math.sin(th);
+    const Cx = g.e * c, Cy = g.e * s, Ix = g.N * g.e * c, Iy = g.N * g.e * s;
+    const A = pinAngles(th, g.R, g.N, g.r, g.e);
+    const pins = [];
+    for (let k = 0; k < g.N; k++) if (A[k] < 90) {
+      const Px = g.R * Math.cos(TAU * k / g.N), Py = g.R * Math.sin(TAU * k / g.N);
+      let nx = Ix - Px, ny = Iy - Py; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+      const l = (Px - Cx) * ny - (Py - Cy) * nx; pins.push({ nx, ny, l });
+    }
+    const S2 = pins.reduce((q, o) => q + o.l * o.l, 0); if (!S2) continue;
+    let Fx = 0, Fy = 0, M = 0, Fp = 0;
+    for (const o of pins) { const F = Td * Math.abs(o.l) / S2; Fx += F * o.nx; Fy += F * o.ny; M += F * o.l; Fp = Math.max(Fp, F); }
+    // output pins: force on disc along -u, loaded where they resist M
+    const phi = -th / g.L; let L2 = 0; const outs = [];
+    for (let j = 0; j < p.no; j++) {
+      const ox = g.Ro * Math.cos(phi + TAU * j / p.no), oy = g.Ro * Math.sin(phi + TAU * j / p.no);
+      const cr = (ox - Cx) * s - (oy - Cy) * c;
+      if (Math.sign(cr) === Math.sign(M)) { outs.push(Math.abs(cr)); L2 += cr * cr; }
+    }
+    let Fq = 0, Q = 0;
+    for (const d of outs) { const q = Math.abs(M) * d / L2; Q += q; Fq = Math.max(Fq, q); }
+    Fx -= Q * c; Fy -= Q * s;
+    const Fb = Math.hypot(Fx, Fy);
+    if (Fp > worst.Fp) worst.Fp = Fp; if (Fq > worst.Fq) worst.Fq = Fq; if (Fb > worst.Fb) worst.Fb = Fb;
+  }
+  const Epl = p.pm ? 2100 : 3500, npl = p.pm ? 0.38 : 0.36, Est = 200000, nst = 0.3;
+  const Es = 1 / ((1 - npl * npl) / Epl + (p.mat ? (1 - nst * nst) / Est : (1 - npl * npl) / Epl));
+  const bw = p.b > 0 ? p.b : 1;
+  const hz = (F, Rs) => Math.sqrt(F * Es / (Math.PI * bw * Rs));
+  const sRing = hz(worst.Fp, g.r); // pin on a flat: conservative for the concave lobe flanks
+  const rp = p.dout / 2, rh = g.hole / 2;
+  const sOut = p.no ? hz(worst.Fq, 1 / (1 / rp - 1 / rh)) : 0;
+  const Lb = (p.span > 0 ? p.span : 0) * (p.sup === 1 ? 1 / 8 : 1);
+  const sBend = 32 * worst.Fp * Lb / (Math.PI * Math.pow(2 * g.r, 3));
+  const tWall = worst.Fp / (2 * g.r * bw);
+  const oL = (p.olen > 0 ? p.olen : 0) * (p.osup === 1 ? 1 / 8 : 1);
+  const oD = p.ocore === 2 ? (p.osd > 0 ? p.osd : 1) : p.dout;
+  const sOB = 32 * worst.Fq * oL / (Math.PI * Math.pow(oD, 3)); // shear across the base of a half-pin fused to the wall
+  return { share, Td, ...worst, sRing, sOut, sBend, tWall, sOB, oD, Tin: (p.T > 0 ? p.T : 0) / g.L };
+}
+
+function lerpScore(x, tbl) {
+  if (x <= tbl[0][0]) return tbl[0][1];
+  for (let i = 1; i < tbl.length; i++) if (x <= tbl[i][0]) {
+    const [x0, y0] = tbl[i - 1], [x1, y1] = tbl[i];
+    return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+  }
+  return tbl[tbl.length - 1][1];
+}
+
+// internal (frameless) mode: the reducer lives in the motor's free bore
+function motor(p, g, L, eff) {
+  const M = {};
+  M.avail = p.mbore - 2 * Math.max(0, p.mclr);
+  M.fit = p.mbore > 0 ? M.avail - g.housing : null;
+  M.Dmax = p.mbore > 0 ? M.avail - p.d - 2 * Math.max(0, p.wall) : null;
+  M.stackNeed = p.phase * p.b + Math.max(0, p.phase - 1) * Math.max(0, p.spc);
+  M.protrude = p.mstack > 0 ? M.stackNeed - p.mstack : null;
+  M.Tcont = Math.max(0, p.Kt) * Math.max(0, p.Ir) * L * eff;
+  M.Tpeak = Math.max(0, p.Kt) * Math.max(0, p.Ip) * L * eff;
+  g.Tout = M.Tcont;
+  M.rpmOut = Math.max(0, p.KV) * Math.max(0, p.V) * Math.max(0, p.kload) / L;
+  M.Km = p.Kt > 0 && p.Rll > 0 ? p.Kt / Math.sqrt(p.Rll) : null; // CubeMars convention: Km = Kt / sqrt(line-to-line R)
+  M.Tmh = eff > 0 ? Math.max(0, p.Thold) / (L * eff) : 0;
+  M.Ph = M.Km ? Math.pow(M.Tmh / M.Km, 2) : null;
+  M.Prated = p.Rll > 0 ? p.Ir * p.Ir * p.Rll : null;
+  M.Tcoil = M.Ph !== null && p.Rth > 0 ? p.Tamb + M.Ph * p.Rth : null;
+  M.Jref = Math.max(0, p.Jr) * 1e-7 * L * L; // g·cm² -> kg·m², times ratio²
+  return M;
+}
+function motorLoads(p, g) {
+  const M = g.M, Fb = g.ld.Fb, arm = p.b + Math.max(0, p.spc);
+  if (p.phase === 2) { M.mom = Fb * arm; M.Fbr = p.rbs > 0 ? M.mom / p.rbs : null; }
+  else if (p.phase === 1) { M.mom = 0; M.Fbr = Fb; }
+  else { M.mom = Fb * arm; M.Fbr = p.rbs > 0 ? M.mom / p.rbs : null; }
+}
+
+function analyse(p) {
+  const R = p.D / 2, r = p.d / 2, e = p.e, N = p.N, L = N - 1;
+  const g = { R, r, e, N, L, valid: true, err: '' };
+  if (!(N >= 3 && R > 0 && r > 0 && e > 0)) { g.valid = false; g.err = 'Ring diameter, pin count, pin diameter and eccentricity must all be positive, with at least 3 pins.'; return g; }
+  g.K1 = e * N / R;
+  if (g.K1 >= 1) { g.valid = false; g.err = 'e·N/R is ' + g.K1.toFixed(2) + '. At 1 or more the profile loops over itself. Reduce eccentricity or pin count, or grow the ring.'; return g; }
+  g.prof = profile(R, r, e, N, 1440);
+  let rmin = 1e9, rmax = 0;
+  for (const [x, y] of g.prof) { const q = Math.hypot(x, y); rmin = Math.min(rmin, q); rmax = Math.max(rmax, q); }
+  g.rRoot = rmin; g.rTip = rmax;
+  g.pa = paSweep(R, N, r, e, 0.5);
+  g.rho = minConvexRadius(R, e, N, 20000);
+  g.gap = 2 * R * Math.sin(Math.PI / N) - p.d;
+  g.hole = p.dout + 2 * e; g.Ro = p.Do / 2;
+  g.webBetween = p.no > 1 ? 2 * g.Ro * Math.sin(Math.PI / p.no) - g.hole : 99;
+  g.webInner = g.Ro - g.hole / 2 - p.cam / 2;
+  g.webOuter = g.rRoot - g.Ro - g.hole / 2;
+  g.int = p.mode === 1;
+  g.crank = g.int || p.ecc === 1 || !(p.shaft > 0);
+  g.eccWall = g.crank ? p.bore / 2 - e : p.bore / 2 - e - p.shaft / 2;
+  g.jClear = p.bore / 2 - e - p.jd / 2; // can the cam bearing slide over the journal
+  g.housing = p.D + p.d + 2 * (p.wall > 0 ? p.wall : 0);
+  const eff = Math.max(0, Math.min(1, p.eff));
+  g.Tout = p.tm === 1 ? (p.Tm > 0 ? p.Tm : 0) * L * eff : (p.T > 0 ? p.T : 0);
+  if (g.int) g.M = motor(p, g, L, eff);
+  g.ld = loads({ ...p, T: g.Tout }, g);
+  if (g.int) motorLoads(p, g);
+  return g;
+}
+
+function motorChecks(p, g, C, s) {
+  const M = g.M, r1 = x => x.toFixed(1), r2 = x => x.toFixed(2);
+  if (M.fit === null) C.push({ n: 'Fits the motor bore', sc: null, v: 'Enter the motor bore', d: 'Type the free bore (stator ID for an outrunner, rotor ID for an inrunner) from the motor drawing.', w: 'Internal mode sizes the ring to the motor, so the bore is the number everything else hangs on.' });
+  else C.push({ n: 'Fits the motor bore', sc: M.fit < 0 ? 0 : s(M.fit, [[0, 1], [0.5, 4], [1, 6], [2, 9], [3, 10]]),
+    v: M.fit < 0 ? 'Ring housing is ' + r2(-M.fit) + ' mm too big' : r2(M.fit) + ' mm spare across the diameter',
+    d: 'Housing ' + r1(g.housing) + ' mm (ring ' + p.D + ' + pin ' + p.d + ' + 2 × ' + p.wall + ' mm wall) in a ' + p.mbore + ' mm bore with ' + p.mclr + ' mm clearance each side. Largest ring pin circle here: ' + r1(M.Dmax) + ' mm.',
+    w: 'The ring wall sits right against the stator (or inside the rotor). Leave clearance to the coil end turns. Fit ring to motor sets the ring to the largest that fits, then check what it does to K1 and pressure angle.' });
+  if (M.protrude !== null) C.push({ n: 'Axial fit', sc: null,
+    v: M.protrude > 0 ? 'Discs stick out ' + r1(M.protrude) + ' mm past the stack' : r1(-M.protrude) + ' mm to spare inside the stack',
+    d: p.phase + ' × ' + p.b + ' mm discs + ' + Math.max(0, p.phase - 1) + ' × ' + p.spc + ' mm spacers = ' + r1(M.stackNeed) + ' mm, against ' + p.mstack + ' mm of motor height.',
+    w: 'Sticking out is allowed: the housing just gets longer. Everything inside the stack is free length. Bearings, output carriers and end plates come on top of this.' });
+  C.push({ n: 'Output speed', sc: s(M.rpmOut / 33, [[0.3, 0], [0.6, 3], [0.8, 5], [1, 7], [1.5, 9], [2, 10]]),
+    v: r1(M.rpmOut) + ' RPM at the output, loaded',
+    d: 'KV ' + p.KV + ' × ' + p.V + ' V × ' + p.kload + ' (loaded) / ' + g.L + '. The V3 baseline is about 33 RPM at the joint.',
+    w: 'The loaded factor is a rule of thumb: a motor under load runs at roughly 70 to 85% of KV × V. Raising the supply voltage or lowering the ratio both buy speed.' });
+  C.push({ n: 'Motor torque at the output', sc: null,
+    v: r2(M.Tcont) + ' Nm continuous, ' + r2(M.Tpeak) + ' Nm peak',
+    d: 'Kt ' + p.Kt + ' Nm/A × ' + p.Ir + ' A rated (' + p.Ip + ' A peak) × ' + g.L + ' × ' + p.eff + ' efficiency. The stress checks use the continuous value.',
+    w: 'Rated current is set by heat in free air. Inside a printed housing with no airflow, expect less until you measure it.' });
+  if (M.Ph === null) C.push({ n: 'Holding heat', sc: null, v: 'Enter Kt and line-to-line resistance', d: 'Copper heat needs Km = Kt / √R.', w: 'An arm joint holds its own weight most of the time, so the copper heat at holding torque matters more than peak torque.' });
+  else {
+    const lim = p.pm ? 70 : 55, mat = p.pm ? 'PETG' : 'PLA';
+    const base = r2(M.Ph) + ' W of copper heat to hold ' + p.Thold + ' Nm';
+    const det = 'Motor torque at hold ' + (M.Tmh * 1000).toFixed(0) + ' N·mm. Km = ' + M.Km.toFixed(3) + ' Nm/√W from Kt / √R. At full rated current the motor makes ' + (M.Prated === null ? '?' : r1(M.Prated)) + ' W.';
+    if (M.Tcoil === null) C.push({ n: 'Holding heat', sc: null, v: base, d: det + ' Enter a thermal resistance to estimate coil temperature.',
+      w: 'P = (T_motor / Km)². Measure R_th by locking the rotor, holding a fixed current and watching the coil temperature settle: R_th = (T_settled − ambient) / watts.' });
+    else C.push({ n: 'Coil temperature vs ' + mat, sc: s(lim - M.Tcoil, [[-5, 0], [0, 2], [10, 6], [20, 9], [30, 10]]),
+      v: 'About ' + r1(M.Tcoil) + ' °C holding ' + p.Thold + ' Nm',
+      d: base + '. ' + det + ' Ambient ' + p.Tamb + ' °C + watts × ' + p.Rth + ' °C/W. Soft limit for ' + mat + ' near the coils: ' + lim + ' °C.',
+      w: 'The printed gearbox touches the stator, so coil heat goes straight into it. The limits are conservative guesses below each plastic\'s softening point, not datasheet values. A higher ratio cuts holding heat by the ratio squared.' });
+  }
+  C.push({ n: 'Rotor bearing load', sc: null,
+    v: p.phase === 1 ? r1(M.Fbr) + ' N radial, unbalanced' : 'Couple ' + (M.mom / 1000).toFixed(2) + ' N·m' + (M.Fbr === null ? '' : ', about ' + r1(M.Fbr) + ' N per bearing'),
+    d: p.phase === 1 ? 'One disc pushes the cam bearing load (' + r1(g.ld.Fb) + ' N) straight into the rotor bearings, and it spins with the eccentric.' : 'The discs push ' + r1(g.ld.Fb) + ' N in opposite directions, ' + r1(p.b + p.spc) + ' mm apart, with rotor bearings ' + p.rbs + ' mm apart.',
+    w: 'In internal mode the rotor bearings also carry the eccentric. If they deflect, the air gap goes uneven and the rotor can rub the stator. Spread the bearings apart and keep the discs close together.' });
+  C.push({ n: 'Reflected inertia', sc: null,
+    v: M.Jref.toExponential(2) + ' kg·m² at the output',
+    d: 'Rotor ' + p.Jr + ' g·cm² × ' + g.L + '². For comparison, UCLA\'s 10:1 cycloidal QDD measured 5.0e-4 kg·m² for the whole actuator.',
+    w: 'Higher reflected inertia makes the joint feel heavy and harder to backdrive, and hits harder in a collision. It grows with the ratio squared.' });
+}
+
+function checks(p, g) {
+  const C = [];
+  const s = (x, t) => Math.max(0, Math.min(10, lerpScore(x, t)));
+  C.push({ n: 'Pressure angle', sc: s(g.pa.mean, [[8, 1], [15, 3], [20, 5], [25, 7], [30, 8.5], [35, 10]]),
+    v: g.pa.mean.toFixed(1) + '° average', d: 'Aim for 25 to 35°. V3 sits at 30°, V5 at 14°.',
+    w: 'Share of each pin\'s push that turns the disc instead of squeezing it outward. Low values mean more bearing load and friction for the same torque. Raise it with more eccentricity or a smaller ring.' });
+  C.push({ n: 'Tooth depth (K1 = e·N/R)', sc: s(g.K1, [[0.2, 1], [0.35, 3], [0.5, 7], [0.6, 9.5], [0.75, 10], [0.85, 8], [0.93, 4], [1, 0]]),
+    v: 'K1 = ' + g.K1.toFixed(2), d: 'Target 0.5 to 0.8. Lobes are ' + (2 * g.e).toFixed(2) + ' mm deep.',
+    w: 'The shortening coefficient sets how deep the lobes are relative to the ring. Too low gives shallow teeth that skip under load and slop from print tolerance. Near 1 the lobes turn into sharp cusps.' });
+  const ratio = r2(g.r / g.rho);
+  C.push({ n: 'Lobe undercut', sc: g.r >= g.rho ? 0 : s(g.r / g.rho, [[0, 10], [0.5, 10], [0.7, 7], [0.85, 4], [0.95, 2], [1, 0]]),
+    v: g.r >= g.rho ? 'Undercut' : 'Pin radius is ' + Math.round(ratio * 100) + '% of the limit',
+    d: 'Tightest lobe curvature allows a ' + (2 * g.rho).toFixed(1) + ' mm pin. Sharpest lobe radius left: ' + Math.max(0, g.rho - g.r).toFixed(2) + ' mm.',
+    w: 'The disc outline is the pin centre path offset inward by the pin radius. If the pin is bigger than the tightest curve of that path, the offset folds over itself and the lobe gets clipped. Stay well under 100%, since a printer can\'t hold a knife edge.' });
+  C.push({ n: 'Ring pin spacing', sc: g.gap <= 0 ? 0 : s(g.gap, [[0, 0], [0.5, 3], [1.2, 7], [2, 9], [3, 10]]),
+    v: g.gap <= 0 ? 'Pins overlap by ' + (-g.gap).toFixed(2) + ' mm' : g.gap.toFixed(2) + ' mm between pins',
+    d: 'Pitch ' + (2 * g.R * Math.sin(Math.PI / g.N)).toFixed(2) + ' mm for a ' + p.d + ' mm pin. About 1.2 mm or more leaves a printable wall between pin pockets.',
+    w: 'Chord between neighbouring pin centres, 2R·sin(180°/N), minus the pin diameter. This is the housing material that holds the pins apart.' });
+  const web = Math.min(g.webBetween, g.webInner, g.webOuter);
+  const where = web === g.webInner ? 'hole to cam hole' : web === g.webOuter ? 'hole to lobe root' : 'between holes';
+  C.push({ n: 'Material around output holes', sc: web <= 0 ? 0 : s(web, [[0, 0], [1, 2], [2, 5], [3, 7.5], [4.5, 9], [6, 10]]),
+    v: web <= 0 ? 'Holes break through (' + where + ')' : web.toFixed(2) + ' mm thinnest web, ' + where,
+    d: 'Holes are ' + g.hole.toFixed(1) + ' mm (pin + 2e). Between holes ' + g.webBetween.toFixed(2) + ', to cam ' + g.webInner.toFixed(2) + ', to root ' + g.webOuter.toFixed(2) + ' mm.',
+    w: 'The disc carries all the torque through these webs. For FDM aim for at least 3 mm, roughly 7 to 8 perimeters.' });
+  { const bad = p.bore >= p.cam ? 'Bore is not smaller than the cam hole' : g.crank && !g.int && g.jClear < 0 ? 'Cam bearing cannot slide over the ' + p.jd + ' mm journal' : '';
+    const asm = p.phase === 2 ? ' With 2 discs the bearings must go on from opposite ends: one cannot pass the other eccentric.' : p.phase >= 3 ? ' With 3 discs the middle bearing cannot get on a one-piece shaft: split the shaft or press the eccentrics on.' : '';
+    C.push({ n: g.int ? 'Eccentric hub on the rotor' : g.crank ? 'Crankshaft eccentric fit' : 'Eccentric collar fit', sc: bad || g.eccWall <= 0 ? 0 : s(g.eccWall, [[0, 0], [0.8, 3], [1.5, 6], [2.5, 9], [3.5, 10]]),
+    v: bad || g.eccWall.toFixed(2) + (g.crank ? ' mm from eccentric edge to shaft axis' : ' mm thinnest collar wall'),
+    d: g.int ? 'The rotor hub carries ' + p.bore + ' mm eccentrics directly, offset ' + g.e + ' mm. No coupler or input shaft.' + asm : g.crank ? 'One-piece input shaft, ' + p.bore + ' mm eccentrics on ' + p.jd + ' mm journals. The bearing clears the journal by ' + g.jClear.toFixed(2) + ' mm per side.' + asm
+      : 'Collar on a ' + p.shaft + ' mm shaft inside a ' + p.bore + '×' + p.cam + ' bearing, offset by ' + g.e + ' mm. Switch Eccentric type to 1 for a crankshaft.',
+    w: g.int ? 'In internal mode the eccentric is part of the rotor hub, so this is the wall from the eccentric edge to the axis. If you hollow the hub for wiring, that wall shrinks by the hole radius.' : g.crank ? 'With the eccentric built into the shaft nothing passes through it, so it is solid. What is left to check is that each cam bearing can slide over the journal (journal radius at most bore/2 − e) and how the bearings get past each other during assembly.'
+      : 'A separate collar has the shaft running through a hole offset by e. Its thinnest side is bore/2 − e − shaft/2. Printed eccentrics want 2.5 mm or more.' }); }
+  const tp = p.tol > 0 ? p.tol / (2 * g.e) : 0;
+  C.push({ n: 'Tooth depth vs print tolerance', sc: s(tp, [[0.05, 10], [0.07, 8.5], [0.1, 6], [0.15, 3.5], [0.25, 1], [0.33, 0]]),
+    v: '±' + p.tol + ' mm is ' + Math.round(tp * 100) + '% of the ' + (2 * g.e).toFixed(2) + ' mm lobe depth',
+    d: 'V3 had 3 mm lobes (5% at ±0.15). Under about 7% is comfortable for FDM.',
+    w: 'K1 is a ratio and cannot see absolute size. Printing error is roughly fixed in mm, so as e shrinks (more pins in the same ring) it eats a bigger share of each tooth: more backlash and an easier path for the disc to ride up and skip.' });
+  const TT = +g.Tout.toFixed(2);
+  const ld = g.ld, sMax = Math.max(ld.sRing, ld.sOut);
+  C.push({ n: 'Contact stress at ' + TT + ' Nm', sc: TT > 0 ? s(sMax, [[10, 10], [20, 8.5], [30, 6], [40, 3.5], [55, 1], [65, 0]]) : 10,
+    v: 'Ring pin ' + ld.sRing.toFixed(0) + ' MPa, output pin ' + ld.sOut.toFixed(0) + ' MPa peak',
+    d: 'Peak ring pin force ' + ld.Fp.toFixed(0) + ' N, output pin ' + ld.Fq.toFixed(0) + ' N on a ' + p.b + ' mm disc, ' + (p.mat ? 'steel' : 'printed') + ' pins on ' + (p.pm ? 'PETG' : 'PLA') + '. Worse disc assumed to carry ' + Math.round(ld.share * 100) + '% of the torque.',
+    w: 'Hertz line contact. PLA yields around 50 to 60 MPa in compression and creeps under steady load, so aim to stay under about 20 to 25 MPa. Bigger pins, a thicker disc or more discs all lower it.' });
+  if (!p.mat && p.sup === 2) C.push({ n: 'Printed ring pin root (fused to wall)', sc: TT > 0 ? s(ld.tWall, [[2, 10], [5, 8], [10, 5], [15, 2], [20, 0]]) : 10,
+    v: ld.tWall.toFixed(2) + ' MPa shear at the bump base',
+    d: ld.Fp.toFixed(1) + ' N spread over a ' + p.d + ' mm wide base along the ' + p.b + ' mm disc face. Bending is negligible because the wall backs the pin along its length.',
+    w: 'With half-pins merged into the ring wall, each pin is a bump on the wall, not a beam. The load goes straight into the wall, so the root only sees a small shear. Contact stress on the pin face becomes the limit to watch.' });
+  if (!p.mat && p.sup !== 2) C.push({ n: 'Printed ring pin bending', sc: TT > 0 ? s(ld.sBend, [[5, 10], [10, 8], [15, 6], [20, 4], [30, 1], [35, 0]]) : 10,
+    v: ld.sBend.toFixed(1) + ' MPa at the pin root',
+    d: ld.Fp.toFixed(1) + ' N on a ' + p.d + ' mm pin, ' + p.span + ' mm long, ' + (p.sup === 1 ? 'fixed at both ends (M = F·L/8).' : 'cantilevered (M = F·L).') + ' σ = 32·M / π·d³.',
+    w: 'A pin printed upright with the housing is a cantilever, and the layer bond at its root carries the bending. Layer bonds are roughly half the bulk strength, so keep this under about 10 to 15 MPa. Stress grows with d cubed: halving the pin makes it 8 times worse.' });
+  { const metal = p.ocore >= 1, kind = ['printed pin', 'steel dowel', 'bushing on an M' + p.osd + ' screw'][p.ocore] || 'printed pin';
+    C.push({ n: 'Output pin bending', sc: TT > 0 ? (metal ? s(ld.sOB, [[50, 10], [100, 8], [150, 6], [200, 4], [300, 1], [400, 0]]) : s(ld.sOB, [[5, 10], [10, 8], [15, 6], [20, 4], [30, 1], [35, 0]])) : 10,
+    v: ld.sOB.toFixed(1) + ' MPa in the ' + kind,
+    d: ld.Fq.toFixed(0) + ' N per pin, ' + p.olen + ' mm long, ' + (p.osup === 1 ? 'held at both ends (M = F·L/8)' : 'cantilevered (M = F·L)') + ', bending on a ' + ld.oD + ' mm section.' + (p.ocore === 2 ? ' The bushing only spreads the contact; the screw takes the bending.' : ''),
+    w: metal ? 'Steel: keep under about 150 MPa for repeated loading (M3 class 8.8 yields near 640 MPa, stainless A2-70 near 450). Output pins carry roughly 8 times the force of a ring pin, so they are usually the first part to bend.'
+      : 'A printed output pin is a cantilever whose layer bonds carry the bending: keep it under about 10 to 15 MPa. Supporting both ends (a carrier plate on each side of the discs) cuts the moment by about 8 times.' }); }
+  if (g.int) motorChecks(p, g, C, s);
+  C.push({ n: 'Loads at ' + TT + ' Nm', sc: null,
+    v: 'Output ' + TT + ' Nm, cam bearing ' + ld.Fb.toFixed(0) + ' N, input torque ' + (ld.Tin * 1000).toFixed(0) + ' N·mm',
+    d: 'Per disc (worse disc). Ideal input torque ignores friction. Compare the bearing load with the dynamic rating C on its datasheet.',
+    w: 'Estimated by sharing each load in proportion to its lever arm, the usual rigid-disc assumption. Good for comparing designs, not a substitute for testing.' });
+  return C;
+}
+function r2(x) { return Math.round(x * 100) / 100; }
+
+function holeOff(p, g, j) { return j > 0 && p.phase > 1 ? TAU * j / (p.phase * g.L) : 0; }
+function dxf(p, g, M, j) {
+  const off = holeOff(p, g, j || 0);
+  const L = [];
+  const add = (...a) => { for (const x of a) L.push(String(x)); };
+  add(0, 'SECTION', 2, 'HEADER', 9, '$INSUNITS', 70, 4, 0, 'ENDSEC');
+  add(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 70, 3);
+  for (const [n, c] of [['PROFILE', 5], ['OUTPUT_HOLES', 1], ['CAM_HOLE', 3]]) add(0, 'LAYER', 2, n, 70, 0, 62, c, 6, 'CONTINUOUS');
+  add(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
+  add(0, 'POLYLINE', 8, 'PROFILE', 66, 1, 70, 1, 10, 0, 20, 0, 30, 0);
+  for (const [x, y] of profile(g.R, g.r, g.e, g.N, M)) add(0, 'VERTEX', 8, 'PROFILE', 10, x.toFixed(6), 20, y.toFixed(6), 30, 0);
+  add(0, 'SEQEND', 8, 'PROFILE');
+  for (let k = 0; k < p.no; k++) { const a = TAU * k / p.no + off; add(0, 'CIRCLE', 8, 'OUTPUT_HOLES', 10, (g.Ro * Math.cos(a)).toFixed(6), 20, (g.Ro * Math.sin(a)).toFixed(6), 30, 0, 40, (g.hole / 2).toFixed(6)); }
+  add(0, 'CIRCLE', 8, 'CAM_HOLE', 10, 0, 20, 0, 30, 0, 40, (p.cam / 2).toFixed(6));
+  add(0, 'ENDSEC', 0, 'EOF');
+  return L.join('\r\n') + '\r\n';
+}
+//MATH-END
+
+const FIELDS = [
+  ['mode', 'Design for', 'k-mot', 0, 1, 'External: the motor bolts on and drives the eccentric through a coupler or input shaft, like V3 and CYC2.1. Internal frameless: the reducer sits inside a frameless motor and the rotor drives the eccentric directly (Cycloidal 3).'],
+  ['speed', 'Input speed, RPM', '', 10, 1, 'Motor side speed for the animation. Output speed is this divided by the ratio.'],
+  ['D', 'Ring pin circle diameter', 'k-pin', 65, 0.5, 'Diameter of the circle through the ring pin centres (the old tool\'s "Fixed ring diameter").'],
+  ['N', 'Number of ring pins', 'k-pin', 16, 1, 'Ring pins. The disc gets N − 1 lobes and the ratio is N − 1.'],
+  ['d', 'Ring pin diameter', 'k-pin', 6, 0.5, 'Diameter of each ring pin, or of the roller on it if you use rollers.'],
+  ['e', 'Eccentricity', 'k-disc', 1.5, 0.05, 'Offset of the eccentric. Lobe depth is 2e. Larger e raises pressure angle until the lobes get sharp.'],
+  ['L', 'Number of lobes', 'k-disc', 15, 1, 'Set by the pin count: N − 1.'],
+  ['no', 'Number of output pins', 'k-out', 5, 1, 'Pins on the output carrier that ride in the disc holes.'],
+  ['dout', 'Output pin diameter', 'k-out', 6, 0.5, 'Diameter of the output pin or the bushing on it. The disc hole is this plus 2e.'],
+  ['Do', 'Output pin circle diameter', 'k-out', 40, 0.5, 'Diameter of the circle through the output pin centres (the old tool\'s "Output disk diameter").'],
+  ['cam', 'Camshaft hole', 'k-cam', 24, 0.5, 'Hole in the disc for the cam bearing (the bearing outer diameter).'],
+  ['bore', 'Cam bearing bore', 'k-cam adv', 15, 0.5, 'Bearing inner diameter, which is the eccentric\'s outer diameter.'],
+  ['ecc', 'Eccentric type (0 collar on shaft, 1 crankshaft)', 'k-sh adv', 0, 1, '0: a separate eccentric collar slides onto the motor or input shaft. 1: a one-piece input shaft with the eccentrics built in, like V5.'],
+  ['shaft', 'Input shaft diameter (collar)', 'k-sh adv', 5, 0.5, 'Shaft passing through an eccentric collar. Not used for a crankshaft.'],
+  ['jd', 'Journal diameter (crankshaft)', 'k-sh adv', 8, 0.5, 'Diameter of the crankshaft sections that ride in the input support bearings. V5 used 8 mm (8×12 bearings).'],
+  ['ocore', 'Output pin build (0 printed, 1 steel dowel, 2 bushing on screw)', 'k-out adv', 2, 1, '0: pins printed on the output carrier. 1: steel dowels. 2: a bushing on a machine screw, like V3 (3×6×8 bushings on M3).'],
+  ['osup', 'Output pin support (0 one end, 1 both ends)', 'k-out adv', 1, 1, '0: cantilever from one carrier plate. 1: clamped between carrier plates on both sides of the discs, like V3\'s output top and bottom.'],
+  ['olen', 'Output pin length', 'k-out adv', 12, 0.5, 'Cantilever: root to the far disc. Both ends: distance between the carrier plates.'],
+  ['osd', 'Screw diameter (bushing build)', 'k-out adv', 3, 0.5, 'Machine screw through the bushing. Only used for build type 2.'],
+  ['tm', 'Torque from (0 output torque, 1 motor torque)', 'k-sh adv', 0, 1, '0: enter the output torque directly. 1: enter the motor torque and the tool multiplies by the ratio and the efficiency.'],
+  ['T', 'Design output torque, Nm', 'k-sh adv', 1.4, 0.1, 'Used when Torque from = 0. 1.4 Nm is the V3 running torque baseline.'],
+  ['Tm', 'Motor torque, Nm', 'k-sh adv', 0.07, 0.01, 'Used when Torque from = 1. Continuous torque at your operating speed, not peak or holding. Pick a motor from the list below or type your own.'],
+  ['eff', 'Drive efficiency (0 to 1)', 'k-sh adv', 0.8, 0.05, 'Fraction of motor torque times ratio that reaches the output. Printed cycloidal drives are often around 0.7 to 0.85; 1 is ideal.'],
+  ['b', 'Disc thickness', 'k-disc adv', 5, 0.5, 'Face width of one disc. Sets the contact line length for the stress estimate.'],
+  ['tol', 'Print tolerance, ± mm', 'k-sh adv', 0.07, 0.01, 'Print-to-print variation on these features after the bias is tuned out. About 0.07 mm is a realistic tuned value for a Bambu P1S in PETG; untuned FDM is often 0.15 to 0.2 mm.'],
+  ['pm', 'Printed material (0 PLA, 1 PETG)', 'k-disc adv', 1, 1, 'Material of the printed disc, and of the pins when they are printed. PETG is about 40% less stiff than PLA, which spreads the contact and lowers contact stress.'],
+  ['mat', 'Pin material (0 printed, 1 steel)', 'k-pin adv', 0, 1, 'Ring and output pins: 0 = printed with the housing, 1 = steel dowels.'],
+  ['sup', 'Printed pin support (0 root only, 1 both ends, 2 fused to ring wall)', 'k-pin adv', 2, 1, 'How printed ring pins are held. 0: cantilever from the housing floor. 1: fused to the floor and the lid. 2: half-pins merged into the ring wall along their full length, like an internal gear (the V3 style).'],
+  ['span', 'Ring pin length', 'k-pin adv', 12, 0.5, 'Cantilever: root to the far disc. Both ends: distance between the floor and the lid. Not used when the pins are fused to the wall.'],
+  ['phase', 'Discs (phases)', 'k-disc', 2, 1, 'Number of discs, spaced evenly around the eccentric. Two discs at 180° cancel most of the wobble force.'],
+  ['wall', 'Housing wall behind ring pins', 'k-pin adv', 4, 0.5, 'Wall from the outside of the ring pins to the outside of the ring housing. Sets the housing OD estimate, and in internal mode whether the ring fits the motor bore.'],
+  ['mtype', 'Motor type', 'k-mot mot', 0, 1, 'Outrunner: the stator is a fixed ring and the reducer sits in its bore, like the Mini Cheetah style builds. Inrunner: the rotor is hollow and the reducer sits in the rotor bore (small on most frameless inrunners).'],
+  ['mbore', 'Free bore diameter', 'k-mot mot', 0, 0.5, 'Stator inner diameter for an outrunner, rotor inner diameter for an inrunner. Read it off the motor drawing. 0 means not entered yet.'],
+  ['mclr', 'Clearance to bore, per side', 'k-mot mot', 1, 0.1, 'Radial gap between the ring housing and the stator teeth or coil end turns. About 1 mm is a sane start for printed parts.'],
+  ['mod', 'Motor outside diameter', 'k-mot mot', 88.6, 0.5, 'Overall motor diameter, for the drawing.'],
+  ['mstack', 'Motor height (stack)', 'k-mot mot', 17.7, 0.5, 'Axial height of the stator or motor. Used to see whether the discs fit inside it.'],
+  ['spc', 'Spacer between discs', 'k-mot mot', 0.5, 0.1, 'Axial gap or spacer between neighbouring discs. Sets the axial stack and the lever arm between the two discs\' forces.'],
+  ['rbs', 'Rotor bearing spacing', 'k-mot mot', 20, 1, 'Axial distance between the two bearings that hold the rotor and eccentric. Wider spacing means lower bearing loads and a steadier air gap.'],
+  ['Kt', 'Torque constant Kt, Nm/A', 'k-mot mot', 0.087, 0.001, 'From the datasheet. If only KV is given, Kt ≈ 8.27 / KV.'],
+  ['Rll', 'Resistance, line to line, Ω', 'k-mot mot', 0.12, 0.01, 'Phase-to-phase resistance from the datasheet. Used for Km = Kt / √R and copper heat.'],
+  ['Ir', 'Rated (continuous) current, A', 'k-mot mot', 15, 0.1, 'Continuous current from the datasheet. Sets the continuous output torque used in the stress checks.'],
+  ['Ip', 'Peak current, A', 'k-mot mot', 50, 0.5, 'Short burst current from the datasheet, or your driver limit if lower.'],
+  ['KV', 'KV, RPM per volt', 'k-mot mot', 105, 1, 'No-load speed per volt.'],
+  ['V', 'Supply voltage, V', 'k-mot mot', 24, 1, 'Bus voltage you plan to run.'],
+  ['kload', 'Loaded speed factor', 'k-mot mot', 0.8, 0.05, 'Loaded speed as a fraction of KV × V. About 0.7 to 0.85.'],
+  ['Thold', 'Joint holding torque, Nm', 'k-mot mot', 1.4, 0.1, 'Torque the joint must hold for long periods, such as the arm\'s own weight. 1.4 Nm is the V3 running torque baseline.'],
+  ['Rth', 'Thermal resistance, °C/W', 'k-mot mot', 0, 0.1, 'Coil temperature rise per watt. 0 means unknown, so only watts are shown. Measure it: lock the rotor, hold a fixed current, and divide the temperature rise by the watts.'],
+  ['Tamb', 'Ambient, °C', 'k-mot mot', 25, 1, 'Room or enclosure temperature.'],
+  ['Jr', 'Rotor inertia, g·cm²', 'k-mot mot', 1600, 10, 'From the datasheet. Used for reflected inertia at the output.']
+];
+const MDEF = {};
+for (const f of FIELDS) if (f[2].includes('mot') || f[0] === 'wall') MDEF[f[0]] = f[3];
+const PRESETS = {
+  v3: { ...MDEF, T: 1.4, b: 5, tol: 0.07, mat: 0, pm: 1, sup: 2, span: 12, ecc: 0, jd: 8, tm: 0, Tm: 0.07, eff: 0.8, ocore: 2, osup: 1, olen: 12, osd: 3, speed: 10, D: 65, N: 16, d: 6, e: 1.5, no: 5, dout: 6, Do: 40, cam: 24, bore: 15, shaft: 5, phase: 2 },
+  v5: { ...MDEF, T: 0.5, b: 5, tol: 0.07, mat: 0, pm: 1, sup: 2, span: 12, ecc: 1, jd: 8, tm: 0, Tm: 0.07, eff: 0.8, ocore: 2, osup: 1, olen: 12, osd: 3, speed: 10, D: 45, N: 11, d: 5, e: 0.75, no: 5, dout: 5, Do: 25, cam: 15, bore: 10, shaft: 0, phase: 2 },
+  big: { ...MDEF, T: 1.4, b: 5, tol: 0.07, mat: 0, pm: 1, sup: 2, span: 12, ecc: 0, jd: 8, tm: 0, Tm: 0.07, eff: 0.8, ocore: 2, osup: 1, olen: 12, osd: 3, speed: 10, D: 90, N: 16, d: 13, e: 1.5, no: 4, dout: 13, Do: 45, cam: 24, bore: 15, shaft: 5, phase: 1 }
+};
+const HELP = {
+  single: 'Angle between pin 1\'s push (the line to the pitch point) and the direction the disc surface moves there. 90° means the pin pushes straight outward and does no work. Under 90° the pin is driving; over 90° it is on the unloaded side.',
+  avg: 'At each input angle, the mean over all pins of |90° − angle|, as in the old tool. Range is half the swing of this curve. A small range means steady torque ripple.'
+};
+
+const $ = id => document.getElementById(id);
+const KEY = 'cyc-sim-v1';
+let P = { ...PRESETS.v3 };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') for (const k in PRESETS.v3) if (typeof s[k] === 'number' && isFinite(s[k])) P[k] = s[k]; } catch (_) {}
+const hist = [];
+
+const fieldHtml = ([id, lab, cls, , st, h]) =>
+  '<div class="f"><label for="i_' + id + '" class="' + cls + '">' + lab + '</label>' +
+  (id === 'phase' ? '<select id="i_phase"><option>1</option><option>2</option><option>3</option></select>'
+    : id === 'mode' ? '<select id="i_mode"><option value="0">External motor</option><option value="1">Internal frameless</option></select>'
+    : id === 'mtype' ? '<select id="i_mtype"><option value="0">Outrunner</option><option value="1">Inrunner</option></select>'
+    : '<input id="i_' + id + '" type="number" inputmode="decimal" step="' + st + '"' + (id === 'L' ? ' readonly tabindex="-1"' : '') + '>') +
+  '<button class="q" type="button" data-f="' + id + '" aria-label="About ' + lab + '">?</button></div>';
+$('inputs').innerHTML = FIELDS.filter(f => !f[2].includes('adv') && !f[2].includes(' mot')).map(fieldHtml).join('');
+$('inputs3').innerHTML = FIELDS.filter(f => f[2].includes(' mot')).map(fieldHtml).join('');
+$('inputs2').innerHTML = FIELDS.filter(f => f[2].includes('adv')).map(fieldHtml).join('');
+
+function fill() {
+  for (const [id] of FIELDS) { if (id === 'L') continue; $('i_' + id).value = P[id]; }
+  $('i_L').value = P.N - 1;
+  modeUI();
+}
+function modeUI() {
+  const on = P.mode === 1;
+  $('motBox').hidden = !on; $('motRow').hidden = on;
+  for (const id of ['ecc', 'shaft', 'jd', 'tm', 'T', 'Tm']) $('i_' + id).closest('.f').hidden = on;
+}
+function readIn() {
+  const n = {};
+  for (const [id] of FIELDS) { if (id === 'L') continue; const v = parseFloat($('i_' + id).value); n[id] = isFinite(v) ? v : P[id]; }
+  n.N = Math.round(n.N); n.mat = n.mat >= 0.5 ? 1 : 0; n.pm = n.pm >= 0.5 ? 1 : 0; n.sup = Math.max(0, Math.min(2, Math.round(n.sup))); n.ecc = n.ecc >= 0.5 ? 1 : 0; n.tm = n.tm >= 0.5 ? 1 : 0; n.ocore = Math.max(0, Math.min(2, Math.round(n.ocore))); n.osup = n.osup >= 0.5 ? 1 : 0; n.no = Math.max(0, Math.round(n.no)); n.phase = Math.round(n.phase); n.mode = n.mode >= 0.5 ? 1 : 0; n.mtype = n.mtype >= 0.5 ? 1 : 0;
+  return n;
+}
+
+const tip = $('tip');
+function showTip(btn, text) {
+  tip.textContent = text; tip.style.display = 'block';
+  const b = btn.getBoundingClientRect(), w = tip.offsetWidth;
+  tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.left - w / 2)) + 'px';
+  const top = b.bottom + 8; tip.style.top = (top + tip.offsetHeight > innerHeight ? b.top - tip.offsetHeight - 8 : top) + 'px';
+  tip.dataset.for = btn.dataset.f || btn.dataset.h;
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('.q');
+  if (b) { const key = b.dataset.f || b.dataset.h; if (tip.style.display === 'block' && tip.dataset.for === key) { tip.style.display = 'none'; return; }
+    const f = FIELDS.find(x => x[0] === b.dataset.f); showTip(b, f ? f[5] : HELP[b.dataset.h]); return; }
+  if (!tip.contains(ev.target)) tip.style.display = 'none';
+});
+addEventListener('scroll', () => tip.style.display = 'none', { passive: true });
+
+let G = null, CK = [];
+const cv = $('cv'), ctx = cv.getContext('2d');
+let theta = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, last = 0;
+let discPath = null;
+
+function colors() {
+  const cs = getComputedStyle(document.body);
+  const get = n => cs.getPropertyValue(n).trim();
+  const probe = document.createElement('span'); document.body.appendChild(probe);
+  const res = n => { probe.style.color = 'var(' + n + ')'; return getComputedStyle(probe).color; };
+  const o = { pin: res('--pin'), panel: res('--panel'), d1: get('--disc1'), d2: get('--disc2'), d3: get('--disc3'), out: get('--outp'), cam: get('--cam'), brg: get('--brg'), ink: res('--ink'), brick: get('--brick'), line: res('--line') };
+  probe.remove(); return o;
+}
+let COL = colors();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { COL = colors(); draw(); charts(); });
+const themeObs = new MutationObserver(() => { COL = colors(); draw(); charts(); });
+themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+function update(push) {
+  const n = readIn();
+  if (push) { hist.push({ ...P }); if (hist.length > 50) hist.shift(); }
+  P = n; modeUI();
+  try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (_) {}
+  $('i_L').value = P.N - 1;
+  G = analyse(P);
+  if (!G.valid) { $('vScore').innerHTML = '0<small>/10</small>'; $('vHead').textContent = 'Not a valid profile'; $('vText').textContent = G.err; $('checks').innerHTML = ''; draw(); return; }
+  discPath = new Path2D();
+  G.prof.forEach(([x, y], i) => i ? discPath.lineTo(x, y) : discPath.moveTo(x, y)); discPath.closePath();
+  for (const o of $('dSel').options) o.hidden = +o.value >= P.phase;
+  if (+$('dSel').value >= P.phase) $('dSel').value = '0';
+  $('rRatio').textContent = G.L + ':1';
+  $('rOut').textContent = (P.speed / G.L).toFixed(3);
+  $('rPA').textContent = G.pa.mean.toFixed(2) + '°';
+  $('rRange').textContent = G.pa.range.toFixed(2) + '°';
+  $('rPush').textContent = G.pa.pmin === G.pa.pmax ? G.pa.pmin + ' of ' + P.N : G.pa.pmin + ' to ' + G.pa.pmax + ' of ' + P.N;
+  $('rOD').textContent = (2 * G.rTip).toFixed(1);
+  CK = checks(P, G);
+  const worst = CK.filter(c => c.sc !== null).reduce((a, b) => b.sc < a.sc ? b : a);
+  const sc = Math.round(worst.sc * 10) / 10;
+  $('vScore').innerHTML = (Number.isInteger(sc) ? sc : sc.toFixed(1)) + '<small>/10</small>';
+  $('vHead').textContent = sc >= 7 ? 'Viable' : sc >= 4 ? 'Workable, with a weak spot' : 'Not viable as drawn';
+  $('vText').textContent = 'Weakest check: ' + worst.n.toLowerCase() + ', ' + worst.v.charAt(0).toLowerCase() + worst.v.slice(1) + '. Ring OD with ' + P.wall + ' mm walls ≈ ' + G.housing.toFixed(0) + ' mm' + (G.int && G.M.fit !== null ? ', in a ' + P.mbore + ' mm motor bore.' : '.');
+  $('checks').innerHTML = CK.map(c => {
+    if (c.sc === null) return '<div class="ck"><h3><span>' + c.n + '</span><em class="mid" style="font-size:15px">info</em></h3><div class="bar"></div><p class="val">' + c.v + '</p><p>' + c.d + '</p><p class="why">' + c.w + '</p></div>';
+    const k = c.sc >= 7 ? 'ok' : c.sc >= 4 ? 'mid' : 'no';
+    return '<div class="ck"><h3><span>' + c.n + '</span><em class="' + k + '">' + (Math.round(c.sc * 10) / 10) + '<small>/10</small></em></h3>' +
+      '<div class="bar"><i class="' + k + '-b" style="width:' + c.sc * 10 + '%"></i></div>' +
+      '<p class="val">' + c.v + '</p><p>' + c.d + '</p><p class="why">' + c.w + '</p></div>';
+  }).join('');
+  const f = x => +x.toFixed(6);
+  $('eqV').textContent = 'x(t) = "R"*cos(t) - "r"*cos(t + atn(sin((1-"N")*t)/("R"/("e"*"N") - cos((1-"N")*t)))) - "e"*cos("N"*t)\ny(t) = -"R"*sin(t) + "r"*sin(t + atn(sin((1-"N")*t)/("R"/("e"*"N") - cos((1-"N")*t)))) + "e"*sin("N"*t)';
+  const a = f(G.R / (G.e * G.N)), m = 1 - G.N;
+  const psi = 'atn(sin(' + m + '*t)/(' + a + ' - cos(' + m + '*t)))';
+  $('eqN').textContent = 'x(t) = ' + f(G.R) + '*cos(t) - ' + f(G.r) + '*cos(t + ' + psi + ') - ' + f(G.e) + '*cos(' + G.N + '*t)\ny(t) = -' + f(G.R) + '*sin(t) + ' + f(G.r) + '*sin(t + ' + psi + ') + ' + f(G.e) + '*sin(' + G.N + '*t)';
+  charts(); draw();
+}
+
+function size() {
+  const w = cv.clientWidth, dpr = devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr);
+  draw();
+}
+
+function circ(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); }
+
+function draw() {
+  const W = cv.width; if (!W) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = COL.panel; ctx.fillRect(0, 0, W, W);
+  if (!G || !G.valid) { ctx.fillStyle = COL.ink; ctx.font = (W / 28) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Check the inputs', W / 2, W / 2); return; }
+  const showM = G.int && P.mbore > 0, showHo = $('showH').checked || G.int;
+  const ext = Math.max(G.R + G.r, showHo ? G.housing / 2 : 0, showM ? Math.max(P.mbore, P.mod) / 2 : 0) + 1.5;
+  const sc = W / 2 / ext;
+  ctx.setTransform(sc, 0, 0, -sc, W / 2, W / 2);
+  const px = 1 / sc;
+  if (showM) {
+    const bad = G.M.fit < 0, ro = Math.max(P.mbore / 2 + 1, P.mod / 2);
+    ctx.beginPath(); ctx.arc(0, 0, ro, 0, TAU); ctx.arc(0, 0, P.mbore / 2, 0, TAU, true);
+    ctx.fillStyle = bad ? COL.brick : COL.line; ctx.globalAlpha = bad ? 0.35 : 0.55; ctx.fill('evenodd'); ctx.globalAlpha = 1;
+    circ(0, 0, P.mbore / 2); ctx.strokeStyle = bad ? COL.brick : COL.ink; ctx.lineWidth = 1.5 * px; ctx.stroke();
+    if (P.mclr > 0) { circ(0, 0, P.mbore / 2 - P.mclr); ctx.strokeStyle = COL.ink; ctx.globalAlpha = 0.4; ctx.setLineDash([3 * px, 4 * px]); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+  }
+  if (showHo) { circ(0, 0, G.housing / 2); ctx.strokeStyle = COL.line; ctx.lineWidth = 2 * px; ctx.setLineDash([6 * px, 5 * px]); ctx.stroke(); ctx.setLineDash([]); }
+  const nph = Math.max(1, Math.min(3, P.phase));
+  const phi1 = -theta / G.L;
+  const fills = [COL.d1, COL.d2, COL.d3];
+  for (let j = nph - 1; j >= 0; j--) {
+    const th = theta + TAU * j / nph, cx = G.e * Math.cos(th), cy = G.e * Math.sin(th), phi = -th / G.L;
+    ctx.save(); ctx.translate(cx, cy);
+    const path = new Path2D();
+    const c = Math.cos(phi), s = Math.sin(phi);
+    path.addPath(discPath, new DOMMatrix([c, s, -s, c, 0, 0]));
+    for (let k = 0; k < P.no; k++) { const a = phi1 + TAU * k / P.no; path.moveTo(G.Ro * Math.cos(a) + G.hole / 2, G.Ro * Math.sin(a)); path.arc(G.Ro * Math.cos(a), G.Ro * Math.sin(a), G.hole / 2, 0, TAU); }
+    path.moveTo(P.cam / 2, 0); path.arc(0, 0, P.cam / 2, 0, TAU);
+    ctx.globalAlpha = j ? 0.85 : 1;
+    ctx.fillStyle = fills[j % 3]; ctx.fill(path, 'evenodd');
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+  // cam bearing and eccentric for the top disc
+  const cx = G.e * Math.cos(theta), cy = G.e * Math.sin(theta);
+  const classic = $('showC').checked, camR = classic ? Math.max(0, P.cam / 2 - G.e) : Math.min(P.bore, P.cam) / 2;
+  circ(cx, cy, P.cam / 2); ctx.fillStyle = COL.brg; ctx.fill();
+  if (classic) { circ(0, 0, camR); ctx.fillStyle = COL.cam; ctx.fill(); }
+  else {
+    circ(cx, cy, camR); ctx.fillStyle = COL.cam; ctx.fill();
+    if (!G.crank) { circ(0, 0, P.shaft / 2); ctx.fillStyle = COL.panel; ctx.fill(); }
+  }
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(theta) * camR / 1.1, Math.sin(theta) * camR / 1.1);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * px; ctx.stroke();
+  // output pins
+  ctx.fillStyle = COL.out;
+  for (let k = 0; k < P.no; k++) { const a = phi1 + TAU * k / P.no; circ(G.Ro * Math.cos(a), G.Ro * Math.sin(a), P.dout / 2); ctx.fill(); }
+  // ring pins and lines of action
+  const A = pinAngles(theta, G.R, G.N, G.r, G.e);
+  const Ix = G.N * G.e * Math.cos(theta), Iy = G.N * G.e * Math.sin(theta);
+  if ($('showF').checked) {
+    ctx.lineWidth = 1.5 * px; ctx.strokeStyle = COL.brick;
+    for (let k = 0; k < G.N; k++) if (A[k] < 90) { const a = TAU * k / G.N; ctx.beginPath(); ctx.moveTo(G.R * Math.cos(a), G.R * Math.sin(a)); ctx.lineTo(Ix, Iy); ctx.stroke(); }
+    circ(Ix, Iy, 3.5 * px); ctx.fillStyle = COL.brick; ctx.fill();
+  }
+  for (let k = 0; k < G.N; k++) {
+    const a = TAU * k / G.N; circ(G.R * Math.cos(a), G.R * Math.sin(a), G.r); ctx.fillStyle = COL.pin; ctx.fill();
+    if ($('showF').checked && A[k] < 90) { ctx.lineWidth = 2.5 * px; ctx.strokeStyle = COL.brick; ctx.stroke(); }
+  }
+  // pin 1 marker
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = COL.panel; ctx.font = '700 ' + Math.max(10, G.r * sc * 0.9) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('1', W / 2 + G.R * sc, W / 2);
+}
+
+const CH = {};
+function chart(svg, ys, color, key) {
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const l = 40, r = 8, t = 8, b = 24;
+  let lo = Math.min(...ys), hi = Math.max(...ys);
+  if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
+  const span = hi - lo, stepRaw = span / 5, mag = Math.pow(10, Math.floor(Math.log10(stepRaw)));
+  const st = [1, 2, 5, 10].map(m => m * mag).find(m => m >= stepRaw);
+  lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
+  const X = a => l + (W - l - r) * a / 360, Y = v => t + (H - t - b) * (1 - (v - lo) / (hi - lo));
+  let h = '';
+  for (let v = lo; v <= hi + st / 2; v += st) h += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="' + COL.line + '"/><text x="' + (l - 5) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + +v.toFixed(3) + '</text>';
+  for (let a = 0; a <= 360; a += (W < 420 ? 90 : 60)) h += '<text x="' + X(a) + '" y="' + (H - 6) + '" text-anchor="middle">' + a + '°</text>';
+  if (key === 'c1') h += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(90) + '" y2="' + Y(90) + '" stroke="' + COL.ink + '" stroke-dasharray="4 4" opacity=".5"/>';
+  h += '<polyline fill="none" stroke="' + color + '" stroke-width="2" points="' + G.pa.xs.map((a, i) => X(a).toFixed(1) + ',' + Y(ys[i]).toFixed(1)).join(' ') + '"/>';
+  h += '<line id="' + key + 'm" y1="' + t + '" y2="' + (H - b) + '" stroke="' + COL.brick + '" stroke-width="1.5"/>';
+  svg.innerHTML = h;
+  CH[key] = X;
+}
+function charts() { if (!G || !G.valid) { $('c1').innerHTML = ''; $('c2').innerHTML = ''; return; } chart($('c1'), G.pa.single, COL.brg, 'c1'); chart($('c2'), G.pa.avg, COL.d1, 'c2'); marks(); }
+function marks() {
+  const d = ((theta / D2R) % 360 + 360) % 360;
+  for (const k of ['c1', 'c2']) { const m = document.getElementById(k + 'm'); if (m && CH[k]) { const x = CH[k](d); m.setAttribute('x1', x); m.setAttribute('x2', x); } }
+  $('ang').value = d.toFixed(1); $('angv').textContent = d.toFixed(1) + '°';
+}
+
+function loop(ts) {
+  if (playing && G && G.valid) {
+    const dt = last ? Math.min(0.1, (ts - last) / 1000) : 0;
+    theta = (theta + P.speed / 60 * TAU * dt) % (TAU * G.L);
+    draw(); marks();
+  }
+  last = ts; requestAnimationFrame(loop);
+}
+
+$('play').textContent = playing ? 'Pause' : 'Play';
+$('play').addEventListener('click', () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
+$('ang').addEventListener('input', () => { playing = false; $('play').textContent = 'Play'; theta = parseFloat($('ang').value) * D2R; draw(); marks(); });
+$('showF').addEventListener('change', draw); $('showH').addEventListener('change', draw); $('showC').addEventListener('change', draw);
+$('inputs').addEventListener('change', () => update(true));
+$('inputs2').addEventListener('change', () => update(true));
+$('inputs3').addEventListener('change', () => update(true));
+$('preset').addEventListener('change', () => { const v = $('preset').value; if (!PRESETS[v]) return; hist.push({ ...P }); P = { ...PRESETS[v] }; fill(); update(false); $('preset').value = ''; });
+$('undo').addEventListener('click', () => { if (!hist.length) return; P = hist.pop(); fill(); update(false); });
+
+const toast = m => { $('toast').textContent = m; };
+function save(name, data) {
+  if (!G || !G.valid) return;
+  const type = name.endsWith('.svg') ? 'image/svg+xml' : name.endsWith('.json') ? 'application/json' : name.endsWith('.dxf') ? 'application/dxf' : 'text/plain';
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Saved ' + name + ' to your downloads.');
+}
+const tag = () => 'cycloid_' + P.N + 'pin_' + P.D + 'D_' + P.d + 'd_e' + P.e;
+const dj = () => Math.min(+$('dSel').value || 0, Math.max(0, P.phase - 1));
+$('bDxf').addEventListener('click', () => save(tag() + '_disc' + (dj() + 1) + '.dxf', dxf(P, G, 1000, dj())));
+$('bXyz').addEventListener('click', () => {
+  const pts = profile(G.R, G.r, G.e, G.N, 720); pts.push(pts[0]);
+  save(tag() + '_xyz.txt', pts.map(([x, y]) => x.toFixed(5) + '\t' + y.toFixed(5) + '\t0').join('\r\n') + '\r\n');
+});
+$('bSvg').addEventListener('click', () => {
+  const m = G.rTip + 1, pts = profile(G.R, G.r, G.e, G.N, 1000);
+  let s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + (2 * m) + 'mm" height="' + (2 * m) + 'mm" viewBox="' + (-m) + ' ' + (-m) + ' ' + 2 * m + ' ' + 2 * m + '"><g fill="none" stroke="#000" stroke-width="0.1" transform="scale(1,-1)">';
+  s += '<path d="M' + pts.map(([x, y]) => x.toFixed(4) + ' ' + y.toFixed(4)).join('L') + 'Z"/>';
+  const off = holeOff(P, G, dj());
+  for (let k = 0; k < P.no; k++) { const a = TAU * k / P.no + off; s += '<circle cx="' + (G.Ro * Math.cos(a)).toFixed(4) + '" cy="' + (G.Ro * Math.sin(a)).toFixed(4) + '" r="' + (G.hole / 2).toFixed(4) + '"/>'; }
+  s += '<circle cx="0" cy="0" r="' + P.cam / 2 + '"/></g></svg>';
+  save(tag() + '_disc' + (dj() + 1) + '.svg', s);
+});
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1400); }
+  catch (_) { toast('The clipboard is blocked here. Select the text and copy it by hand.'); }
+}
+$('bCopy').addEventListener('click', () => { if (G && G.valid) copy(dxf(P, G, 1000, dj()), $('bCopy')); });
+$('cpV').addEventListener('click', () => copy($('eqV').textContent, $('cpV')));
+$('cpN').addEventListener('click', () => copy($('eqN').textContent, $('cpN')));
+
+
+// ---- design summary shared by profiles, Copy for Claude and Ask Claude
+function summary() {
+  if (!G || !G.valid) return null;
+  const n = x => Math.round(x * 100) / 100;
+  return {
+    inputs: { ring_pin_circle_dia: P.D, ring_pins: P.N, ring_pin_dia: P.d, eccentricity: P.e, lobes: P.N - 1,
+      output_pins: P.no, output_pin_dia: P.dout, output_pin_circle_dia: P.Do, camshaft_hole: P.cam,
+      cam_bearing_bore: P.bore, input_shaft_dia: P.shaft, discs: P.phase, input_rpm: P.speed, torque_from: P.tm ? 'motor ' + P.Tm + ' Nm x ratio x eff ' + P.eff : 'output entered', design_torque_Nm: +G.Tout.toFixed(2), disc_thickness: P.b, print_tolerance: P.tol, pins: P.mat ? 'steel' : 'printed with housing', printed_material: P.pm ? 'PETG' : 'PLA', pin_support: ['cantilever', 'both ends', 'fused to ring wall'][P.sup] || 'fused to ring wall', pin_length: P.span, output_pin_build: ['printed', 'steel dowel', 'bushing on M' + P.osd + ' screw'][P.ocore], output_pin_support: P.osup ? 'both ends' : 'one end', output_pin_length: P.olen },
+    results: { ratio: G.L, avg_pressure_angle_deg: n(G.pa.mean), range_deg: n(G.pa.range), pins_pushing: G.pa.pmin + '-' + G.pa.pmax,
+      K1: n(G.K1), disc_tip_dia: n(2 * G.rTip), disc_root_dia: n(2 * G.rRoot), max_pin_dia_before_undercut: n(2 * G.rho),
+      ring_pin_gap: n(G.gap), output_hole_dia: n(G.hole), web_between_holes: n(G.webBetween), web_hole_to_cam: n(G.webInner),
+      web_hole_to_root: n(G.webOuter), eccentric_type: G.crank ? 'crankshaft' : 'collar on shaft', journal_dia: P.jd, eccentric_wall: n(G.eccWall), housing_od_estimate_4mm_walls: n(G.housing), ring_pin_force_N: n(G.ld.Fp), output_pin_force_N: n(G.ld.Fq), cam_bearing_load_N: n(G.ld.Fb), ring_pin_contact_MPa: n(G.ld.sRing), ring_pin_root_bending_MPa: P.mat ? 'n/a steel' : P.sup === 2 ? 'n/a fused to wall' : n(G.ld.sBend), ring_pin_root_shear_MPa: n(G.ld.tWall), output_pin_contact_MPa: n(G.ld.sOut), output_pin_bending_MPa: n(G.ld.sOB) },
+    motor: G.int ? { design: 'internal frameless', type: P.mtype ? 'inrunner' : 'outrunner', free_bore: P.mbore, clearance_per_side: P.mclr, housing_wall: P.wall, fit_margin_dia: G.M.fit === null ? 'bore not entered' : n(G.M.fit), max_ring_pin_circle: G.M.Dmax === null ? 'n/a' : n(G.M.Dmax), motor_od: P.mod, motor_height: P.mstack, disc_stack: n(G.M.stackNeed), Kt: P.Kt, R_line_line: P.Rll, Km: G.M.Km === null ? 'n/a' : n(G.M.Km * 1000) / 1000, rated_A: P.Ir, peak_A: P.Ip, KV: P.KV, volts: P.V, output_rpm_loaded: n(G.M.rpmOut), output_Nm_cont: n(G.M.Tcont), output_Nm_peak: n(G.M.Tpeak), holding_Nm: P.Thold, holding_heat_W: G.M.Ph === null ? 'n/a' : n(G.M.Ph), coil_temp_C: G.M.Tcoil === null ? 'R_th not entered' : n(G.M.Tcoil), rotor_bearing_load_N: G.M.Fbr === null ? 'n/a' : n(G.M.Fbr), reflected_inertia_kgm2: G.M.Jref } : 'external motor with coupler or input shaft',
+    checks: CK.map(c => ({ check: c.n, score: c.sc === null ? 'info' : n(c.sc), value: c.v })),
+    overall_score: n(Math.min(...CK.filter(c => c.sc !== null).map(c => c.sc)))
+  };
+}
+function summaryText(name) {
+  const S = summary(); if (!S) return '';
+  return 'Cycloidal drive design' + (name ? ' "' + name + '"' : '') + ' (all mm, from my simulator)\n' + JSON.stringify(S, null, 1);
+}
+
+// ---- saved profiles: synced db when available, this browser otherwise
+const PKEY = 'cyc-profiles-v1';
+let PROFS = {}, pdb = null;
+const pNote = m => { $('pNote').textContent = m; };
+function renderProfiles() {
+  const sel = $('pList'), keep = sel.value;
+  const items = Object.entries(PROFS).sort((a, b) => (b[1].saved || 0) - (a[1].saved || 0));
+  sel.innerHTML = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Saved profiles (' + items.length + ')'; sel.appendChild(o0);
+  for (const [id, pr] of items) {
+    const o = document.createElement('option'); o.value = id;
+    o.textContent = String(pr.name || id) + (typeof pr.score === 'number' ? '  ·  ' + pr.score + '/10' : '');
+    sel.appendChild(o);
+  }
+  if (PROFS[keep]) sel.value = keep;
+}
+function localLoad() { try { const v = JSON.parse(localStorage.getItem(PKEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } }
+function localSave() { try { localStorage.setItem(PKEY, JSON.stringify(PROFS)); } catch (_) {} }
+PROFS = localLoad(); renderProfiles();
+const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'profile';
+$('pSave').addEventListener('click', async () => {
+  const S = summary(); if (!S) { pNote('Fix the inputs before saving.'); return; }
+  const name = $('pName').value.trim() || ('N' + P.N + ' D' + P.D + ' e' + P.e);
+  const id = slug(name);
+  const rec = { name, params: { ...P }, score: S.overall_score, pa: S.results.avg_pressure_angle_deg, K1: S.results.K1, summary: S, saved: Date.now() };
+  const existed = !!PROFS[id];
+  PROFS[id] = rec; renderProfiles(); $('pList').value = id;
+  if (pdb) {
+    try { await pdb.collection('profiles').doc(id).set(rec); pNote((existed ? 'Updated "' : 'Saved "') + name + '". Synced, and Claude can read it in your project.'); }
+    catch (er) { pNote('Saved in this browser only (sync failed: ' + ((er && er.code) || 'error') + ').'); localSave(); }
+  } else { localSave(); pNote((existed ? 'Updated "' : 'Saved "') + name + '" in this browser.'); }
+});
+$('pList').addEventListener('change', () => {
+  const pr = PROFS[$('pList').value]; if (!pr || !pr.params) return;
+  hist.push({ ...P });
+  const np = { ...PRESETS.v3 };
+  for (const k in np) if (typeof pr.params[k] === 'number' && isFinite(pr.params[k])) np[k] = pr.params[k];
+  P = np; fill(); update(false);
+  $('pName').value = String(pr.name || '');
+  pNote('Loaded "' + String(pr.name || '') + '". Edit and save under the same name to update it.');
+});
+$('pDel').addEventListener('click', async () => {
+  const id = $('pList').value; const pr = PROFS[id];
+  if (!pr) { pNote('Pick a saved profile first.'); return; }
+  if ($('pDel').dataset.arm !== id) { $('pDel').dataset.arm = id; $('pDel').textContent = 'Confirm delete'; setTimeout(() => { $('pDel').dataset.arm = ''; $('pDel').textContent = 'Delete'; }, 4000); return; }
+  $('pDel').dataset.arm = ''; $('pDel').textContent = 'Delete';
+  delete PROFS[id]; renderProfiles();
+  if (pdb) { try { await pdb.collection('profiles').doc(id).delete(); } catch (_) {} } else localSave();
+  pNote('Deleted "' + String(pr.name || id) + '".');
+});
+$('pCopy').addEventListener('click', () => { const t = summaryText($('pName').value.trim()); if (t) copy(t, $('pCopy')); });
+
+function exportProfiles() {
+  const n = Object.keys(PROFS).length;
+  if (!n) { pNote('No saved profiles to export yet.'); return; }
+  const out = { format: 'cycloidal-sim-profiles', version: 1, exported: new Date().toISOString(), profiles: PROFS };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'cycloid_profiles_' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  pNote('Exported ' + n + ' profile' + (n === 1 ? '' : 's') + '.');
+}
+$('pExp').addEventListener('click', exportProfiles);
+$('pImp').addEventListener('click', () => { $('pFile').value = ''; $('pFile').click(); });
+$('pFile').addEventListener('change', async () => {
+  const f = $('pFile').files && $('pFile').files[0]; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    const src = j && typeof j.profiles === 'object' ? j.profiles : j;
+    if (!src || typeof src !== 'object') throw 0;
+    let added = 0, updated = 0;
+    for (const id in src) {
+      const pr = src[id];
+      if (!pr || typeof pr !== 'object' || !pr.params || typeof pr.params !== 'object') continue;
+      const k = slug(pr.name || id);
+      if (PROFS[k]) updated++; else added++;
+      PROFS[k] = { ...pr, name: String(pr.name || id) };
+    }
+    if (!added && !updated) { pNote('No profiles found in ' + f.name + '.'); return; }
+    localSave(); renderProfiles();
+    pNote('Imported ' + f.name + ': ' + added + ' new, ' + updated + ' replaced.');
+  } catch (_) { pNote('Could not read ' + f.name + '. Pick a profiles JSON exported from this tool.'); }
+});
+
+const MOTORS = [
+  ['5010 360KV BLDC, about 3 A continuous', 0.07],
+  ['NEMA 17 (V3) running torque at 0.4 A', 0.094],
+  ['2212 920KV BLDC, about 3 to 4 A', 0.03],
+  ['iPower GM5208-12 gimbal, about 1 A at 24 V', 0.3],
+  ['ODrive D5065 / Flipsky 6374, continuous (low end)', 1.4]
+];
+$('motor').innerHTML += MOTORS.map((m, i) => '<option value="' + i + '">' + m[0] + ' (' + m[1] + ' Nm)</option>').join('');
+$('motor').addEventListener('change', () => {
+  const m = MOTORS[+$('motor').value]; if (!m || $('motor').value === '') return;
+  hist.push({ ...P }); P = { ...P, tm: 1, Tm: m[1] }; fill(); update(false); $('motor').value = '';
+});
+// name, type (0 out, 1 in), bore (null = keep), OD, height, Kt, R l-l, rated A, peak A, KV, V, rotor g·cm²
+const FRAMELESS = [
+  ['CubeMars RO50 KV108 Lite (outrunner)', 0, null, 61.7, 14.5, 0.088, 0, 3.4, 10.2, 108, 24, 0],
+  ['CubeMars RO60 KV115 Lite (outrunner)', 0, null, 70.5, 15, 0.094, 0, 8.5, 25.5, 115, 48, 0],
+  ['CubeMars RO80 KV105 Lite (outrunner)', 0, null, 88.6, 17.7, 0.087, 0.12, 15, 50, 105, 48, 1600],
+  ['CubeMars RO100 KV55 Lite (outrunner)', 0, null, 108.3, 28, 0.2, 0, 20, 60, 55, 48, 0],
+  ['CubeMars RI50 KV100 (inrunner, 22 mm bore)', 1, 22, 54, 27, 0.12, 1.42, 4.8, 14.8, 100, 24, 22.8],
+  ['CubeMars RI60 KV120 (inrunner, 30 mm bore)', 1, 30, 60, 23, 0.1, 0.9, 5.6, 16.3, 120, 24, 0],
+  ['DIY 8110 / 10010 stator (type your own values)', 0, null, null, null, null, null, null, null, null, null, null]
+];
+$('fmotor').innerHTML += FRAMELESS.map((m, i) => '<option value="' + i + '">' + m[0] + '</option>').join('');
+$('fmotor').addEventListener('change', () => {
+  const m = FRAMELESS[+$('fmotor').value]; if (!m || $('fmotor').value === '') return;
+  hist.push({ ...P });
+  const keys = ['mtype', 'mbore', 'mod', 'mstack', 'Kt', 'Rll', 'Ir', 'Ip', 'KV', 'V', 'Jr'];
+  keys.forEach((k, i) => { const v = m[i + 1]; if (v !== null) P[k] = v; });
+  fill(); update(false); $('fmotor').value = '';
+  $('fNote').textContent = 'Loaded ' + m[0] + '. ' + (m[2] === null ? 'Type the bore from the drawing. ' : '') + (m[6] === 0 ? 'Resistance and rotor inertia are not on the product page, so heat and inertia need your numbers. ' : '') + 'Kt for RO50, RO60 and RO100 is rated torque / rated current, not a datasheet Kt.';
+});
+$('bFit').addEventListener('click', () => {
+  if (!G || !G.valid || !G.int || G.M.Dmax === null) { $('fNote').textContent = 'Enter the motor bore first.'; return; }
+  if (G.M.Dmax <= 0) { $('fNote').textContent = 'Nothing fits: the bore is smaller than one pin plus walls.'; return; }
+  hist.push({ ...P }); P.D = Math.floor(G.M.Dmax * 2) / 2; fill(); update(false);
+  $('fNote').textContent = 'Ring pin circle set to ' + P.D + ' mm, the largest that fits. Check K1 and pressure angle below.';
+});
+fill();
+update(false);
+const ro = new ResizeObserver(() => { size(); charts(); });
+ro.observe(cv); ro.observe($('c1'));
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
