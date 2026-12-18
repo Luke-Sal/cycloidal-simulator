@@ -165,7 +165,7 @@ footer li{margin-bottom:4px}
   <h3>Frameless motor (internal mode)</h3>
   <p class="note">The reducer sits inside the motor: in the stator bore of an outrunner, or the rotor bore of an inrunner. The rotor drives the eccentric directly, so there is no coupler or input shaft. Output torque comes from Kt × rated current × ratio × efficiency.</p>
   <div class="row"><select id="fmotor" aria-label="Frameless motor preset"><option value="">Frameless motor presets…</option></select><button id="bFit" type="button">Fit ring to motor</button></div>
-  <p class="note" id="fNote">Presets fill in the electrical values from the maker's pages. CubeMars outrunner pages don't list the stator bore, so type it in from the drawing.</p>
+  <p class="note" id="fNote">Presets fill in the electrical values from the maker's or seller's pages. CubeMars outrunner pages don't list the stator bore, so type it in from the drawing; Steadywin lists it.</p>
   <div class="inputs" id="inputs3"></div>
  </div>
  <details id="adv" class="adv"><summary>Other settings: bearing, shaft, loads and printing</summary><p class="note">These only feed the checks. The disc profile and DXF depend on the main inputs alone.</p><div class="inputs" id="inputs2"></div>
@@ -943,7 +943,7 @@ $('motor').addEventListener('change', () => {
   const m = MOTORS[+$('motor').value]; if (!m || $('motor').value === '') return;
   hist.push({ ...P }); P = { ...P, tm: 1, Tm: m[1] }; fill(); update(false); $('motor').value = '';
 });
-// name, type (0 out, 1 in), bore (null = keep), OD, height, Kt, R l-l, rated A, peak A, KV, V, rotor g·cm²
+// name, type (0 out, 1 in), bore (null = keep), OD, height, Kt, R l-l, rated A, peak A, KV, V, rotor g·cm², optional note
 const FRAMELESS = [
   ['CubeMars RO50 KV108 Lite (outrunner)', 0, null, 61.7, 14.5, 0.088, 0, 3.4, 10.2, 108, 24, 0],
   ['CubeMars RO60 KV115 Lite (outrunner)', 0, null, 70.5, 15, 0.094, 0, 8.5, 25.5, 115, 48, 0],
@@ -951,6 +951,8 @@ const FRAMELESS = [
   ['CubeMars RO100 KV55 Lite (outrunner)', 0, null, 108.3, 28, 0.2, 0, 20, 60, 55, 48, 0],
   ['CubeMars RI50 KV100 (inrunner, 22 mm bore)', 1, 22, 54, 27, 0.12, 1.42, 4.8, 14.8, 100, 24, 22.8],
   ['CubeMars RI60 KV120 (inrunner, 30 mm bore)', 1, 30, 60, 23, 0.1, 0.9, 5.6, 16.3, 120, 24, 0],
+  ['Steadywin WK8115_1 KV48 24 V (outrunner, 58.5 mm bore)', 0, 58.5, 90, 19, 0.19, 0.35, 5.8, 27.2, 48, 24, 2368, 'Steadywin values from the aifitlab listing (Dec 2026). Peak A is stall torque 5.17 Nm / Kt (the listed stall current, 33.1 A, would overstate torque). Resistance is the listed interphase (line-to-line) value. '],
+  ['Steadywin WK8115_4 KV15 36 V (outrunner, 58.5 mm bore)', 0, 58.5, 90, 19, 0.67, 3.81, 2.1, 6.1, 15, 36, 2368, 'Steadywin values from the aifitlab listing (Dec 2026). Peak A is stall torque 4.11 Nm / Kt (listed stall current is 6.6 A). Resistance is the listed interphase (line-to-line) value. Rated torque is listed as 1.26 Nm, a bit under Kt x rated A. '],
   ['DIY 8110 / 10010 stator (type your own values)', 0, null, null, null, null, null, null, null, null, null, null]
 ];
 $('fmotor').innerHTML += FRAMELESS.map((m, i) => '<option value="' + i + '">' + m[0] + '</option>').join('');
@@ -960,7 +962,7 @@ $('fmotor').addEventListener('change', () => {
   const keys = ['mtype', 'mbore', 'mod', 'mstack', 'Kt', 'Rll', 'Ir', 'Ip', 'KV', 'V', 'Jr'];
   keys.forEach((k, i) => { const v = m[i + 1]; if (v !== null) P[k] = v; });
   fill(); update(false); $('fmotor').value = '';
-  $('fNote').textContent = 'Loaded ' + m[0] + '. ' + (m[2] === null ? 'Type the bore from the drawing. ' : '') + (m[6] === 0 ? 'Resistance and rotor inertia are not on the product page, so heat and inertia need your numbers. ' : '') + 'Kt for RO50, RO60 and RO100 is rated torque / rated current, not a datasheet Kt.';
+  $('fNote').textContent = 'Loaded ' + m[0] + '. ' + (m[2] === null ? 'Type the bore from the drawing. ' : '') + (m[6] === 0 ? 'Resistance and rotor inertia are not on the product page, so heat and inertia need your numbers. ' : '') + (m[12] || 'Kt for RO50, RO60 and RO100 is rated torque / rated current, not a datasheet Kt.');
 });
 $('bFit').addEventListener('click', () => {
   if (!G || !G.valid || !G.int || G.M.Dmax === null) { $('fNote').textContent = 'Enter the motor bore first.'; return; }
