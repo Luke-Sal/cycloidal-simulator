@@ -320,11 +320,15 @@ function lerpScore(x, tbl) {
 }
 
 // internal (frameless) mode: the reducer lives in the motor's free bore
+const MINWALL = 2; // mm, thinnest ring wall in the bore before the fit check flags it
 function motor(p, g, L, eff) {
   const M = {};
   M.avail = p.mbore - 2 * Math.max(0, p.mclr);
-  M.fit = p.mbore > 0 ? M.avail - g.housing : null;
-  M.Dmax = p.mbore > 0 ? M.avail - p.d - 2 * Math.max(0, p.wall) : null;
+  // wall that actually fits between the ring pins and the bore; only flagged below MINWALL
+  M.wallFit = p.mbore > 0 ? (M.avail - p.D - p.d) / 2 : null;
+  M.fit = M.wallFit === null ? null : 2 * (M.wallFit - MINWALL);
+  M.Dmax = p.mbore > 0 ? M.avail - p.d - 2 * MINWALL : null;
+  if (M.wallFit !== null) g.housing = p.D + p.d + 2 * Math.max(0, Math.min(p.wall > 0 ? p.wall : 0, M.wallFit));
   M.stackNeed = p.phase * p.b + Math.max(0, p.phase - 1) * Math.max(0, p.spc);
   M.protrude = p.mstack > 0 ? M.stackNeed - p.mstack : null;
   M.Tcont = Math.max(0, p.Kt) * Math.max(0, p.Ir) * L * eff;
@@ -379,9 +383,9 @@ function analyse(p) {
 function motorChecks(p, g, C, s) {
   const M = g.M, r1 = x => x.toFixed(1), r2 = x => x.toFixed(2);
   if (M.fit === null) C.push({ n: 'Fits the motor bore', sc: null, v: 'Enter the motor bore', d: 'Type the free bore (stator ID for an outrunner, rotor ID for an inrunner) from the motor drawing.', w: 'Internal mode sizes the ring to the motor, so the bore is the number everything else hangs on.' });
-  else C.push({ n: 'Fits the motor bore', sc: M.fit < 0 ? 0 : s(M.fit, [[0, 1], [0.5, 4], [1, 6], [2, 9], [3, 10]]),
-    v: M.fit < 0 ? 'Ring housing is ' + r2(-M.fit) + ' mm too big' : r2(M.fit) + ' mm spare across the diameter',
-    d: 'Housing ' + r1(g.housing) + ' mm (ring ' + p.D + ' + pin ' + p.d + ' + 2 × ' + p.wall + ' mm wall) in a ' + p.mbore + ' mm bore with ' + p.mclr + ' mm clearance each side. Largest ring pin circle here: ' + r1(M.Dmax) + ' mm.',
+  else C.push({ n: 'Fits the motor bore', sc: M.wallFit < 0 ? 0 : s(M.wallFit, [[0, 1], [1, 4], [1.5, 6], [2, 9], [3, 10]]),
+    v: M.wallFit < 0 ? 'Ring pins break through the bore by ' + r2(-M.wallFit) + ' mm' : M.wallFit < MINWALL ? 'Only ' + r2(M.wallFit) + ' mm of wall fits, under the ' + MINWALL + ' mm minimum' : r2(M.wallFit) + ' mm of ring wall fits in the bore',
+    d: 'Ring ' + p.D + ' + pin ' + p.d + ' = ' + r1(p.D + p.d) + ' mm across the pins, in a ' + p.mbore + ' mm bore with ' + p.mclr + ' mm clearance each side (' + r1(M.avail) + ' mm usable). That leaves ' + r2(M.wallFit) + ' mm of wall behind the pins. This check only flags walls under ' + MINWALL + ' mm; the Housing wall field just caps the drawn housing. Largest ring pin circle with a ' + MINWALL + ' mm wall: ' + r1(M.Dmax) + ' mm.',
     w: 'The ring wall sits right against the stator (or inside the rotor). Leave clearance to the coil end turns. Fit ring to motor sets the ring to the largest that fits, then check what it does to K1 and pressure angle.' });
   if (M.protrude !== null) C.push({ n: 'Axial fit', sc: null,
     v: M.protrude > 0 ? 'Discs stick out ' + r1(M.protrude) + ' mm past the stack' : r1(-M.protrude) + ' mm to spare inside the stack',
@@ -533,7 +537,7 @@ const FIELDS = [
   ['sup', 'Printed pin support (0 root only, 1 both ends, 2 fused to ring wall)', 'k-pin adv', 2, 1, 'How printed ring pins are held. 0: cantilever from the housing floor. 1: fused to the floor and the lid. 2: half-pins merged into the ring wall along their full length, like an internal gear (the V3 style).'],
   ['span', 'Ring pin length', 'k-pin adv', 12, 0.5, 'Cantilever: root to the far disc. Both ends: distance between the floor and the lid. Not used when the pins are fused to the wall.'],
   ['phase', 'Discs (phases)', 'k-disc', 2, 1, 'Number of discs, spaced evenly around the eccentric. Two discs at 180° cancel most of the wobble force.'],
-  ['wall', 'Housing wall behind ring pins', 'k-pin adv', 4, 0.5, 'Wall from the outside of the ring pins to the outside of the ring housing. Sets the housing OD estimate, and in internal mode whether the ring fits the motor bore.'],
+  ['wall', 'Housing wall behind ring pins', 'k-pin adv', 4, 0.5, 'Wall from the outside of the ring pins to the outside of the ring housing. Sets the housing OD estimate. In internal mode the bore fit check uses the wall that actually fits and only flags it under 2 mm.'],
   ['mtype', 'Motor type', 'k-mot mot', 0, 1, 'Outrunner: the stator is a fixed ring and the reducer sits in its bore, like the Mini Cheetah style builds. Inrunner: the rotor is hollow and the reducer sits in the rotor bore (small on most frameless inrunners).'],
   ['mbore', 'Free bore diameter', 'k-mot mot', 0, 0.5, 'Stator inner diameter for an outrunner, rotor inner diameter for an inrunner. Read it off the motor drawing. 0 means not entered yet.'],
   ['mclr', 'Clearance to bore, per side', 'k-mot mot', 1, 0.1, 'Radial gap between the ring housing and the stator teeth or coil end turns. About 1 mm is a sane start for printed parts.'],
@@ -656,7 +660,7 @@ function update(push) {
   const sc = Math.round(worst.sc * 10) / 10;
   $('vScore').innerHTML = (Number.isInteger(sc) ? sc : sc.toFixed(1)) + '<small>/10</small>';
   $('vHead').textContent = sc >= 7 ? 'Viable' : sc >= 4 ? 'Workable, with a weak spot' : 'Not viable as drawn';
-  $('vText').textContent = 'Weakest check: ' + worst.n.toLowerCase() + ', ' + worst.v.charAt(0).toLowerCase() + worst.v.slice(1) + '. Ring OD with ' + P.wall + ' mm walls ≈ ' + G.housing.toFixed(0) + ' mm' + (G.int && G.M.fit !== null ? ', in a ' + P.mbore + ' mm motor bore.' : '.');
+  $('vText').textContent = 'Weakest check: ' + worst.n.toLowerCase() + ', ' + worst.v.charAt(0).toLowerCase() + worst.v.slice(1) + (G.int && G.M.fit !== null ? '. Ring wall that fits in the ' + P.mbore + ' mm motor bore ≈ ' + G.M.wallFit.toFixed(1) + ' mm (flagged under ' + MINWALL + ' mm).' : '. Ring OD with ' + P.wall + ' mm walls ≈ ' + G.housing.toFixed(0) + ' mm.');
   $('checks').innerHTML = CK.map(c => {
     if (c.sc === null) return '<div class="ck"><h3><span>' + c.n + '</span><em class="mid" style="font-size:15px">info</em></h3><div class="bar"></div><p class="val">' + c.v + '</p><p>' + c.d + '</p><p class="why">' + c.w + '</p></div>';
     const k = c.sc >= 7 ? 'ok' : c.sc >= 4 ? 'mid' : 'no';
@@ -838,7 +842,7 @@ function summary() {
       K1: n(G.K1), disc_tip_dia: n(2 * G.rTip), disc_root_dia: n(2 * G.rRoot), max_pin_dia_before_undercut: n(2 * G.rho),
       ring_pin_gap: n(G.gap), output_hole_dia: n(G.hole), web_between_holes: n(G.webBetween), web_hole_to_cam: n(G.webInner),
       web_hole_to_root: n(G.webOuter), eccentric_type: G.crank ? 'crankshaft' : 'collar on shaft', journal_dia: P.jd, eccentric_wall: n(G.eccWall), housing_od_estimate_4mm_walls: n(G.housing), ring_pin_force_N: n(G.ld.Fp), output_pin_force_N: n(G.ld.Fq), cam_bearing_load_N: n(G.ld.Fb), ring_pin_contact_MPa: n(G.ld.sRing), ring_pin_root_bending_MPa: P.mat ? 'n/a steel' : P.sup === 2 ? 'n/a fused to wall' : n(G.ld.sBend), ring_pin_root_shear_MPa: n(G.ld.tWall), output_pin_contact_MPa: n(G.ld.sOut), output_pin_bending_MPa: n(G.ld.sOB) },
-    motor: G.int ? { design: 'internal frameless', type: P.mtype ? 'inrunner' : 'outrunner', free_bore: P.mbore, clearance_per_side: P.mclr, housing_wall: P.wall, fit_margin_dia: G.M.fit === null ? 'bore not entered' : n(G.M.fit), max_ring_pin_circle: G.M.Dmax === null ? 'n/a' : n(G.M.Dmax), motor_od: P.mod, motor_height: P.mstack, disc_stack: n(G.M.stackNeed), Kt: P.Kt, R_line_line: P.Rll, Km: G.M.Km === null ? 'n/a' : n(G.M.Km * 1000) / 1000, rated_A: P.Ir, peak_A: P.Ip, KV: P.KV, volts: P.V, output_rpm_loaded: n(G.M.rpmOut), output_Nm_cont: n(G.M.Tcont), output_Nm_peak: n(G.M.Tpeak), holding_Nm: P.Thold, holding_heat_W: G.M.Ph === null ? 'n/a' : n(G.M.Ph), coil_temp_C: G.M.Tcoil === null ? 'R_th not entered' : n(G.M.Tcoil), rotor_bearing_load_N: G.M.Fbr === null ? 'n/a' : n(G.M.Fbr), reflected_inertia_kgm2: G.M.Jref } : 'external motor with coupler or input shaft',
+    motor: G.int ? { design: 'internal frameless', type: P.mtype ? 'inrunner' : 'outrunner', free_bore: P.mbore, clearance_per_side: P.mclr, housing_wall: P.wall, wall_that_fits: G.M.wallFit === null ? 'n/a' : n(G.M.wallFit), min_wall_flag: MINWALL, fit_margin_dia: G.M.fit === null ? 'bore not entered' : n(G.M.fit), max_ring_pin_circle: G.M.Dmax === null ? 'n/a' : n(G.M.Dmax), motor_od: P.mod, motor_height: P.mstack, disc_stack: n(G.M.stackNeed), Kt: P.Kt, R_line_line: P.Rll, Km: G.M.Km === null ? 'n/a' : n(G.M.Km * 1000) / 1000, rated_A: P.Ir, peak_A: P.Ip, KV: P.KV, volts: P.V, output_rpm_loaded: n(G.M.rpmOut), output_Nm_cont: n(G.M.Tcont), output_Nm_peak: n(G.M.Tpeak), holding_Nm: P.Thold, holding_heat_W: G.M.Ph === null ? 'n/a' : n(G.M.Ph), coil_temp_C: G.M.Tcoil === null ? 'R_th not entered' : n(G.M.Tcoil), rotor_bearing_load_N: G.M.Fbr === null ? 'n/a' : n(G.M.Fbr), reflected_inertia_kgm2: G.M.Jref } : 'external motor with coupler or input shaft',
     checks: CK.map(c => ({ check: c.n, score: c.sc === null ? 'info' : n(c.sc), value: c.v })),
     overall_score: n(Math.min(...CK.filter(c => c.sc !== null).map(c => c.sc)))
   };
@@ -966,9 +970,9 @@ $('fmotor').addEventListener('change', () => {
 });
 $('bFit').addEventListener('click', () => {
   if (!G || !G.valid || !G.int || G.M.Dmax === null) { $('fNote').textContent = 'Enter the motor bore first.'; return; }
-  if (G.M.Dmax <= 0) { $('fNote').textContent = 'Nothing fits: the bore is smaller than one pin plus walls.'; return; }
+  if (G.M.Dmax <= 0) { $('fNote').textContent = 'Nothing fits: the bore is smaller than one pin plus 2 mm walls.'; return; }
   hist.push({ ...P }); P.D = Math.floor(G.M.Dmax * 2) / 2; fill(); update(false);
-  $('fNote').textContent = 'Ring pin circle set to ' + P.D + ' mm, the largest that fits. Check K1 and pressure angle below.';
+  $('fNote').textContent = 'Ring pin circle set to ' + P.D + ' mm, the largest that fits with a ' + MINWALL + ' mm wall. Check K1 and pressure angle below.';
 });
 fill();
 update(false);
