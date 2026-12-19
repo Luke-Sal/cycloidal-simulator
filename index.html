@@ -296,11 +296,14 @@ function loads(p, g) {
   }
   const Epl = p.pm ? 2100 : 3500, npl = p.pm ? 0.38 : 0.36, Est = 200000, nst = 0.3;
   const Es = 1 / ((1 - npl * npl) / Epl + (p.mat ? (1 - nst * nst) / Est : (1 - npl * npl) / Epl));
+  // output pins get their own material from the output pin build: 0 printed (disc material), 1 steel dowel, 2 bronze bushing
+  const Eo = [Epl, Est, 110000][p.ocore] || Epl, no_ = [npl, nst, 0.34][p.ocore] || npl;
+  const EsO = 1 / ((1 - npl * npl) / Epl + (1 - no_ * no_) / Eo);
   const bw = p.b > 0 ? p.b : 1;
-  const hz = (F, Rs) => Math.sqrt(F * Es / (Math.PI * bw * Rs));
+  const hz = (F, Rs, E = Es) => Math.sqrt(F * E / (Math.PI * bw * Rs));
   const sRing = hz(worst.Fp, g.r); // pin on a flat: conservative for the concave lobe flanks
   const rp = p.dout / 2, rh = g.hole / 2;
-  const sOut = p.no ? hz(worst.Fq, 1 / (1 / rp - 1 / rh)) : 0;
+  const sOut = p.no ? hz(worst.Fq, 1 / (1 / rp - 1 / rh), EsO) : 0;
   const Lb = (p.span > 0 ? p.span : 0) * (p.sup === 1 ? 1 / 8 : 1);
   const sBend = 32 * worst.Fp * Lb / (Math.PI * Math.pow(2 * g.r, 3));
   const tWall = worst.Fp / (2 * g.r * bw);
@@ -463,7 +466,7 @@ function checks(p, g) {
   const ld = g.ld, sMax = Math.max(ld.sRing, ld.sOut);
   C.push({ n: 'Contact stress at ' + TT + ' Nm', sc: TT > 0 ? s(sMax, [[10, 10], [20, 8.5], [30, 6], [40, 3.5], [55, 1], [65, 0]]) : 10,
     v: 'Ring pin ' + ld.sRing.toFixed(0) + ' MPa, output pin ' + ld.sOut.toFixed(0) + ' MPa peak',
-    d: 'Peak ring pin force ' + ld.Fp.toFixed(0) + ' N, output pin ' + ld.Fq.toFixed(0) + ' N on a ' + p.b + ' mm disc, ' + (p.mat ? 'steel' : 'printed') + ' pins on ' + (p.pm ? 'PETG' : 'PLA') + '. Worse disc assumed to carry ' + Math.round(ld.share * 100) + '% of the torque.',
+    d: 'Peak ring pin force ' + ld.Fp.toFixed(0) + ' N, output pin ' + ld.Fq.toFixed(0) + ' N on a ' + p.b + ' mm disc. Ring pins ' + (p.mat ? 'steel' : 'printed') + ', output pins ' + (['printed', 'steel dowel', 'bronze bushing'][p.ocore] || 'printed') + ', on a ' + (p.pm ? 'PETG' : 'PLA') + ' disc. Worse disc assumed to carry ' + Math.round(ld.share * 100) + '% of the torque.',
     w: 'Hertz line contact. PLA yields around 50 to 60 MPa in compression and creeps under steady load, so aim to stay under about 20 to 25 MPa. Bigger pins, a thicker disc or more discs all lower it.' });
   if (!p.mat && p.sup === 2) C.push({ n: 'Printed ring pin root (fused to wall)', sc: TT > 0 ? s(ld.tWall, [[2, 10], [5, 8], [10, 5], [15, 2], [20, 0]]) : 10,
     v: ld.tWall.toFixed(2) + ' MPa shear at the bump base',
@@ -523,7 +526,7 @@ const FIELDS = [
   ['ecc', 'Eccentric type (0 collar on shaft, 1 crankshaft)', 'k-sh adv', 0, 1, '0: a separate eccentric collar slides onto the motor or input shaft. 1: a one-piece input shaft with the eccentrics built in, like V5.'],
   ['shaft', 'Input shaft diameter (collar)', 'k-sh adv', 5, 0.5, 'Shaft passing through an eccentric collar. Not used for a crankshaft.'],
   ['jd', 'Journal diameter (crankshaft)', 'k-sh adv', 8, 0.5, 'Diameter of the crankshaft sections that ride in the input support bearings. V5 used 8 mm (8×12 bearings).'],
-  ['ocore', 'Output pin build (0 printed, 1 steel dowel, 2 bushing on screw)', 'k-out adv', 2, 1, '0: pins printed on the output carrier. 1: steel dowels. 2: a bushing on a machine screw, like V3 (3×6×8 bushings on M3).'],
+  ['ocore', 'Output pin build (0 printed, 1 steel dowel, 2 bushing on screw)', 'k-out adv', 2, 1, '0: pins printed on the output carrier. 1: steel dowels or shoulder bolts. 2: a bushing on a machine screw, like V3 (3×6×8 bushings on M3). Also sets the output pin material for the contact check (printed, steel, or bronze), separate from the ring pin material.'],
   ['osup', 'Output pin support (0 one end, 1 both ends)', 'k-out adv', 1, 1, '0: cantilever from one carrier plate. 1: clamped between carrier plates on both sides of the discs, like V3\'s output top and bottom.'],
   ['olen', 'Output pin length', 'k-out adv', 12, 0.5, 'Cantilever: root to the far disc. Both ends: distance between the carrier plates.'],
   ['osd', 'Screw diameter (bushing build)', 'k-out adv', 3, 0.5, 'Machine screw through the bushing. Only used for build type 2.'],
@@ -534,7 +537,7 @@ const FIELDS = [
   ['b', 'Disc thickness', 'k-disc adv', 5, 0.5, 'Face width of one disc. Sets the contact line length for the stress estimate.'],
   ['tol', 'Print tolerance, ± mm', 'k-sh adv', 0.07, 0.01, 'Print-to-print variation on these features after the bias is tuned out. About 0.07 mm is a realistic tuned value for a Bambu P1S in PETG; untuned FDM is often 0.15 to 0.2 mm.'],
   ['pm', 'Printed material (0 PLA, 1 PETG)', 'k-disc adv', 1, 1, 'Material of the printed disc, and of the pins when they are printed. PETG is about 40% less stiff than PLA, which spreads the contact and lowers contact stress.'],
-  ['mat', 'Pin material (0 printed, 1 steel)', 'k-pin adv', 0, 1, 'Ring and output pins: 0 = printed with the housing, 1 = steel dowels.'],
+  ['mat', 'Ring pin material (0 printed, 1 steel)', 'k-pin adv', 0, 1, 'Ring pins: 0 = printed with the housing, 1 = steel dowels. Output pin material comes from the output pin build.'],
   ['sup', 'Printed pin support (0 root only, 1 both ends, 2 fused to ring wall)', 'k-pin adv', 2, 1, 'How printed ring pins are held. 0: cantilever from the housing floor. 1: fused to the floor and the lid. 2: half-pins merged into the ring wall along their full length, like an internal gear (the V3 style).'],
   ['span', 'Ring pin length', 'k-pin adv', 12, 0.5, 'Cantilever: root to the far disc. Both ends: distance between the floor and the lid. Not used when the pins are fused to the wall.'],
   ['phase', 'Discs (phases)', 'k-disc', 2, 1, 'Number of discs, spaced evenly around the eccentric. Two discs at 180° cancel most of the wobble force.'],
